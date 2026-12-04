@@ -290,6 +290,12 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
         this.lastWeatherTry = 0L;
     }
 
+    /** Último valor OBD del PID si llegó hace menos de 5 s; si no, NaN. */
+    private static float obdFresh(int pid) {
+        long at = ObdData.at[pid];
+        return (at > 0 && android.os.SystemClock.elapsedRealtime() - at < 5000) ? ObdData.v[pid] : Float.NaN;
+    }
+
     private static String f1(float f) {
         return String.format(Locale.US, "%.1f", Float.valueOf(f));
     }
@@ -308,6 +314,11 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
         // RPM para el tacómetro: demo, o el último dato OBD si es reciente (menos de 3 s).
         long rpmAge = android.os.SystemClock.elapsedRealtime() - ObdData.at[12];
         uiState.rpm = bVar ? 3400.0f : ((ObdData.at[12] > 0 && rpmAge < 3000) ? ObdData.v[12] : Float.NaN);
+        uiState.fuel = bVar ? 62.0f : obdFresh(47);
+        uiState.coolant = bVar ? 88.0f : obdFresh(5);
+        uiState.intake = bVar ? 31.0f : obdFresh(15);
+        uiState.volts = bVar ? 14.1f : obdFresh(66);
+        uiState.throttle = bVar ? 18.0f : obdFresh(17);
         uiState.speedUnit = bVar2 ? "mph" : "km/h";
         uiState.speedMax = bVar2 ? Math.round((iVar * 0.621371f) / 10.0f) * 10 : iVar;
         uiState.gear = "D";

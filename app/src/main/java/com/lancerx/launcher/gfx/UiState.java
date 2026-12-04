@@ -16,6 +16,12 @@ public final class UiState {
     public float speed;
     /** RPM del motor (OBD); NaN si no hay dato reciente. */
     public float rpm = Float.NaN;
+    /** Datos OBD para el tema "Tacómetro rojo" (NaN = sin dato). */
+    public float fuel = Float.NaN;
+    public float coolant = Float.NaN;
+    public float intake = Float.NaN;
+    public float volts = Float.NaN;
+    public float throttle = Float.NaN;
     public int wIcon;
     public boolean wifi;
     public String time = "--:--";

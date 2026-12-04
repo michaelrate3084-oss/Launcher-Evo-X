@@ -20,7 +20,7 @@ public final class Designs {
     private UiState s;
     public static final String[] NAMES = {"Clásico", "Hero", "CarPlay", "Instrumentos", "Columna", "Cristal neón", "HUD", "Deportivo", "Claro", "Cinematográfico", "Tacómetro rojo"};
     public static final int COUNT = NAMES.length;
-    private static final float[][] ANCHOR = {new float[]{CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T}, new float[]{640.0f, 548.0f, 1020.0f, 1.0f}, new float[]{450.0f, 392.0f, 640.0f, 1.0f}, new float[]{640.0f, 474.0f, 520.0f, 1.0f}, new float[]{860.0f, 468.0f, 860.0f, 1.0f}, new float[]{640.0f, 560.0f, 980.0f, 1.0f}, new float[]{640.0f, 484.0f, 780.0f, 1.0f}, new float[]{850.0f, 522.0f, 840.0f, 1.5f}, new float[]{470.0f, 540.0f, 820.0f, 1.0f}, new float[]{640.0f, 536.0f, 1000.0f, 1.0f}, new float[]{1085.0f, 316.0f, 330.0f, 2.0f}};
+    private static final float[][] ANCHOR = {new float[]{CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T}, new float[]{640.0f, 548.0f, 1020.0f, 1.0f}, new float[]{450.0f, 392.0f, 640.0f, 1.0f}, new float[]{640.0f, 474.0f, 520.0f, 1.0f}, new float[]{860.0f, 468.0f, 860.0f, 1.0f}, new float[]{640.0f, 560.0f, 980.0f, 1.0f}, new float[]{640.0f, 484.0f, 780.0f, 1.0f}, new float[]{850.0f, 522.0f, 840.0f, 1.5f}, new float[]{470.0f, 540.0f, 820.0f, 1.0f}, new float[]{640.0f, 536.0f, 1000.0f, 1.0f}, new float[]{1075.0f, 392.0f, 430.0f, 2.0f}};
     private static final Typeface TF = Typeface.create("sans-serif", 0);
     private static final Typeface TF_L = Typeface.create("sans-serif-light", 0);
     private static final Typeface TF_M = Typeface.create("sans-serif-medium", 0);
@@ -489,71 +489,181 @@ public final class Designs {
         txt(canvas, this.s.mSrcKind == 1 ? "Spotify" : "", 1064.0f, 560.0f, 14.0f, -6905666, TF, Paint.Align.LEFT);
     }
 
-    /** Tema "Tacómetro rojo": dial de color al centro, datos a la izquierda, auto y música a la derecha. */
+    /** Tema "Tacómetro rojo": cluster deportivo con dial rojo, datos OBD, auto grande y franja de fibra. */
     private final TachDial tachDial = new TachDial();
     private float rpmShown;
+    private static android.graphics.BitmapShader carbon;
+
+    private static android.graphics.BitmapShader carbon() {
+        if (carbon == null) {
+            int n = 8;
+            int[] px = new int[n * n];
+            for (int y = 0; y < n; y++) {
+                for (int x = 0; x < n; x++) {
+                    boolean a = ((x / 4) + (y / 4)) % 2 == 0;
+                    int k = a ? ((x % 4) < 2 ? 0x1C : 0x14) : ((y % 4) < 2 ? 0x1A : 0x11);
+                    px[y * n + x] = 0xFF000000 | (k << 16) | (k << 8) | (k + 3);
+                }
+            }
+            android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(px, n, n, android.graphics.Bitmap.Config.ARGB_8888);
+            carbon = new android.graphics.BitmapShader(bm, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setRotate(45.0f);
+            carbon.setLocalMatrix(m);
+        }
+        return carbon;
+    }
+
+    private static String fmt(float v, String pat) {
+        return Float.isNaN(v) ? "--" : String.format(java.util.Locale.US, pat, Float.valueOf(v));
+    }
 
     private void tachTheme(Canvas canvas) {
-        int base = accent(-2088420); // rojo 0xFFE0221C; con neón activo toma ese color
-        float cx = 640.0f;
-        float cy = 372.0f;
-        float rr = 250.0f;
+        int base = accent(-2088420);
+        float cx = 600.0f;
+        float cy = 320.0f;
+        float rr = 262.0f;
 
-        // Dial central
+        // Franja de fibra de carbono abajo, de lado a lado, con filo de luz.
+        at(canvas, CarRenderer.EXT_T);
+        this.r.set(-this.e, 600.0f, 1280.0f + this.e, 760.0f);
+        this.p.setStyle(Paint.Style.FILL);
+        this.p.setShader(carbon());
+        canvas.drawRect(this.r, this.p);
+        this.p.setShader(new LinearGradient(0, 600.0f, 0, 640.0f, 0x66000000, 0, Shader.TileMode.CLAMP));
+        canvas.drawRect(this.r, this.p);
+        this.p.setShader(null);
+        line(canvas, -this.e, 600.0f, 1280.0f + this.e, 600.0f, 0x33FFFFFF, 1.2f);
+        // Líneas guía de los paneles laterales
+        line(canvas, 40.0f, 140.0f, 330.0f, 140.0f, 0x22FFFFFF, 1.2f);
+        line(canvas, 40.0f, 560.0f, 340.0f, 560.0f, 0x22FFFFFF, 1.2f);
+
+        // ---- Centro: reloj, temperatura y dial
         at(canvas, 1.0f);
-        glow(canvas, cx, cy, 340.0f, 340.0f, base & 16777215, 52);
+        glow(canvas, cx, cy, 330.0f, 330.0f, base & 16777215, 46);
+        time(canvas, cx - 175.0f, 46.0f, 22.0f, -1, TF_B);
+        temp(canvas, cx + 210.0f, 46.0f, 20.0f, -1);
         float target = Float.isNaN(this.s.rpm) ? CarRenderer.EXT_T : this.s.rpm / 1000.0f;
         this.rpmShown += (target - this.rpmShown) * 0.35f;
         if (Math.abs(target - this.rpmShown) < 0.01f) {
             this.rpmShown = target;
         }
         this.tachDial.configure(cx, cy, rr, base);
-        this.tachDial.draw(canvas, this.rpmShown, 1.0f, String.valueOf(Math.round(this.s.speed)), this.s.speedUnit);
-        addHit(122, cx - 105.0f, cy - 105.0f, cx + 105.0f, cy + 105.0f);
+        this.tachDial.draw(canvas, this.rpmShown, 1.0f, null, null);
+        addHit(122, cx - 110.0f, cy - 110.0f, cx + 110.0f, cy + 110.0f);
 
-        // Indicador de marcha / modo (abajo a la derecha del centro)
-        float gx = cx + 96.0f;
-        float gy = cy + 52.0f;
-        int gearBg = this.s.pressed == 123 ? -49088 : TachDial.shade(base, 0.82f);
-        box(canvas, gx, gy, gx + 96.0f, gy + 78.0f, 12.0f, gearBg, 520093695, 1.2f);
-        txt(canvas, this.s.gear, gx + 48.0f, gy + 50.0f, 52.0f, -1, TF_BI, Paint.Align.CENTER);
-        txt(canvas, this.s.showMode ? this.s.mode : "AUTO", gx + 48.0f, gy + 70.0f, 13.0f, -1048577, TF_M, Paint.Align.CENTER);
-        addHit(HomeRenderer.HIT_MODE, gx, gy, gx + 96.0f, gy + 78.0f);
+        // Cuadro de marcha sobre el borde inferior derecho del dial
+        float gx = cx + 70.0f;
+        float gy = cy + 92.0f;
+        int gearBg = this.s.pressed == 123 ? -49088 : TachDial.shade(base, 0.70f);
+        box(canvas, gx, gy, gx + 110.0f, gy + 92.0f, 8.0f, gearBg, 0x40FFFFFF, 1.2f);
+        txt(canvas, this.s.gear, gx + 55.0f, gy + 62.0f, 64.0f, -1, TF_B, Paint.Align.CENTER);
+        txt(canvas, this.s.showMode ? this.s.mode : "AUTO", gx + 55.0f, gy + 82.0f, 14.0f, -1, TF_M, Paint.Align.CENTER);
+        addHit(HomeRenderer.HIT_MODE, gx, gy, gx + 110.0f, gy + 92.0f);
 
-        title(canvas, cx, 44.0f, 13.0f, -3617062, false);
-        for (int i = 0; i < 7; i++) {
-            dockIcon(canvas, i, (i * 83) + 390, 676.0f, 50.0f);
+        // Combustible (OBD PID 2F) al centro de la franja
+        float fuel = this.s.fuel;
+        float fx = cx;
+        float fy = 638.0f;
+        this.p.setStyle(Paint.Style.STROKE);
+        this.p.setStrokeWidth(2.0f);
+        this.p.setColor(-1);
+        this.r.set(fx - 74.0f, fy - 19.0f, fx - 60.0f, fy);
+        canvas.drawRect(this.r, this.p);
+        canvas.drawLine(fx - 60.0f, fy - 14.0f, fx - 55.0f, fy - 10.0f, this.p);
+        canvas.drawLine(fx - 55.0f, fy - 10.0f, fx - 55.0f, fy - 2.0f, this.p);
+        this.p.setStyle(Paint.Style.FILL);
+        txt(canvas, Float.isNaN(fuel) ? "--" : String.valueOf(Math.round(fuel)), fx - 44.0f, fy, 24.0f, -1, TF_B, Paint.Align.LEFT);
+        txt(canvas, "%", fx - 44.0f + tw(Float.isNaN(fuel) ? "--" : String.valueOf(Math.round(fuel)), 24.0f, TF_B) + 4.0f, fy, 14.0f, -5589811, TF, Paint.Align.LEFT);
+        int segs = 10;
+        int lit = Float.isNaN(fuel) ? 0 : Math.round(fuel / 10.0f);
+        for (int i = 0; i < segs; i++) {
+            float x0 = (fx - 90.0f) + (i * 18.4f);
+            int col = i < lit ? (lit <= 2 ? -49088 : -1) : 0x40FFFFFF;
+            box(canvas, x0, fy + 10.0f, x0 + 14.0f, fy + 18.0f, 1.5f, col, 0, 0.0f);
+        }
+        addHit(121, fx - 100.0f, fy - 30.0f, fx + 100.0f, fy + 24.0f);
+
+        // Dock de apps en la franja
+        for (int i2 = 0; i2 < 7; i2++) {
+            dockIcon(canvas, i2, (i2 * 74) + 378, 690.0f, 40.0f);
         }
 
-        // Izquierda: reloj y datos del auto
+        // ---- Izquierda: retícula con datos del motor (OBD) y velocidad
         at(canvas, CarRenderer.EXT_T);
-        time(canvas, 44.0f, 44.0f, 24.0f, -1, TF_M);
-        String[] names = {"Consumo", "Viaje", "Motor", "Batería"};
-        for (int i2 = 0; i2 < 4; i2++) {
-            float y = 150.0f + (i2 * 112.0f);
-            this.r.set(30.0f, y - 16.0f, 34.0f, y + 56.0f);
-            this.p.setShader(null);
-            this.p.setStyle(Paint.Style.FILL);
-            this.p.setColor(base);
-            canvas.drawRoundRect(this.r, 2.0f, 2.0f, this.p);
-            txt(canvas, names[i2], 50.0f, y, 15.0f, -8220512, TF_M, Paint.Align.LEFT);
-            String val = this.s.statVal[i2];
-            txt(canvas, val, 50.0f, y + 44.0f, 40.0f, -1, TF_BI, Paint.Align.LEFT);
-            txt(canvas, this.s.statUnit[i2], 56.0f + tw(val, 40.0f, TF_BI), y + 44.0f, 17.0f, -8220512, TF, Paint.Align.LEFT);
-        }
-        addHit(121, 30.0f, 130.0f, 300.0f, 590.0f);
+        float gcx = 185.0f;
+        float gcy = 340.0f;
+        this.p.setStyle(Paint.Style.STROKE);
+        this.p.setStrokeWidth(1.4f);
+        this.p.setColor(0x66C8CCD6);
+        canvas.drawCircle(gcx, gcy, 92.0f, this.p);
+        canvas.drawCircle(gcx, gcy, 58.0f, this.p);
+        canvas.drawCircle(gcx, gcy, 24.0f, this.p);
+        canvas.drawLine(gcx - 112.0f, gcy, gcx + 112.0f, gcy, this.p);
+        canvas.drawLine(gcx, gcy - 112.0f, gcx, gcy + 112.0f, this.p);
+        // Punto: acelerador a la derecha, RPM hacia arriba
+        float thr = Float.isNaN(this.s.throttle) ? 0.0f : Math.min(1.0f, this.s.throttle / 100.0f);
+        float rk = Math.min(1.0f, this.rpmShown / TachDial.MAX_K);
+        float dx = gcx + (thr * 86.0f);
+        float dy = gcy - (rk * 86.0f);
+        this.p.setStyle(Paint.Style.FILL);
+        this.p.setColor(-1);
+        canvas.drawCircle(dx, dy, 6.0f, this.p);
+        this.p.setStyle(Paint.Style.STROKE);
+        this.p.setStrokeWidth(2.0f);
+        canvas.drawCircle(dx, dy, 11.0f, this.p);
+        this.p.setStyle(Paint.Style.FILL);
+        int red = TachDial.mix(base, -1, 0.15f);
+        txt(canvas, "MOTOR", gcx, gcy - 138.0f, 12.0f, red, TF_M, Paint.Align.CENTER);
+        txt(canvas, fmt(this.s.coolant, "%.0f") + "°C", gcx, gcy - 118.0f, 17.0f, -1, TF_M, Paint.Align.CENTER);
+        txt(canvas, "ADMISIÓN", gcx, gcy + 130.0f, 12.0f, red, TF_M, Paint.Align.CENTER);
+        txt(canvas, fmt(this.s.intake, "%.0f") + "°C", gcx, gcy + 150.0f, 17.0f, -1, TF_M, Paint.Align.CENTER);
+        txt(canvas, "VOLT", gcx - 120.0f, gcy - 8.0f, 12.0f, red, TF_M, Paint.Align.RIGHT);
+        txt(canvas, fmt(this.s.volts, "%.1f"), gcx - 120.0f, gcy + 14.0f, 17.0f, -1, TF_M, Paint.Align.RIGHT);
+        txt(canvas, "ACEL", gcx + 120.0f, gcy - 8.0f, 12.0f, red, TF_M, Paint.Align.LEFT);
+        txt(canvas, fmt(this.s.throttle, "%.0f") + "%", gcx + 120.0f, gcy + 14.0f, 17.0f, -1, TF_M, Paint.Align.LEFT);
+        addHit(121, 40.0f, 180.0f, 340.0f, 500.0f);
+        // Velocidad
+        String sp = String.valueOf(Math.round(this.s.speed));
+        speedText(canvas, 44.0f, 548.0f, 46.0f, -1, TF_B, Paint.Align.LEFT);
+        txt(canvas, this.s.speedUnit, 52.0f + tw(sp, 46.0f, TF_B), 548.0f, 16.0f, -5589811, TF_M, Paint.Align.LEFT);
+        addHit(122, 30.0f, 500.0f, 300.0f, 560.0f);
 
-        // Derecha: temperatura, clima, ruta y música (el auto se dibuja en su vista, ancla del tema)
+        // ---- Derecha: modo, auto (vista propia), pestañas y música
         at(canvas, 2.0f);
-        temp(canvas, 1236.0f, 44.0f, 20.0f, -1);
-        txt(canvas, this.s.wTemp, 910.0f, 392.0f, 40.0f, -1, TF_B, Paint.Align.LEFT);
-        txtFit(canvas, this.s.wDesc + " · " + this.s.wCity, 910.0f, 418.0f, 330.0f, 15.0f, 11.0f, -8220512, TF, Paint.Align.LEFT);
-        addHit(HomeRenderer.HIT_WEATHER, 900.0f, 350.0f, 1250.0f, 428.0f);
-        line(canvas, 910.0f, 442.0f, 1244.0f, 442.0f, 620756991, 1.2f);
-        txtFit(canvas, this.s.navActive ? this.s.navTitle : "Sin ruta activa", 910.0f, 472.0f, 330.0f, 19.0f, 13.0f, -986118, TF_M, Paint.Align.LEFT);
-        addHit(HomeRenderer.HIT_NAV_OPEN, 900.0f, 442.0f, 1250.0f, 490.0f);
-        glass(canvas, 906.0f, 508.0f, 1250.0f, 612.0f, 26.0f);
-        media(canvas, 906.0f, 508.0f, 1250.0f, 612.0f, 64.0f, -1, -5589811, true, 13.0f);
+        String mode = this.s.showMode ? this.s.mode : "AUTO";
+        txt(canvas, mode, 1240.0f, 150.0f, 18.0f, -1, TF_BI, Paint.Align.RIGHT);
+        line(canvas, 1240.0f - tw(mode, 18.0f, TF_BI), 158.0f, 1240.0f, 158.0f, -24064, 2.0f);
+        line(canvas, 900.0f, 168.0f, 1250.0f, 168.0f, 0x22FFFFFF, 1.2f);
+        addHit(HomeRenderer.HIT_MODE, 1100.0f, 120.0f, 1250.0f, 170.0f);
+        String[] tabs = {"VEHÍCULO", "AUDIO", "RUTA", "APPS"};
+        int[] tabHit = {121, 113, HomeRenderer.HIT_NAV_OPEN, HomeRenderer.HIT_APPS};
+        float tx = 900.0f;
+        for (int i3 = 0; i3 < tabs.length; i3++) {
+            float w = tw(tabs[i3], 14.0f, TF_M);
+            txt(canvas, tabs[i3], tx, 500.0f, 14.0f, i3 == 0 ? -1 : -5589811, TF_M, Paint.Align.LEFT);
+            if (i3 == 0) {
+                line(canvas, tx, 478.0f, tx + w, 478.0f, base, 2.0f);
+            }
+            addHit(tabHit[i3], tx - 8.0f, 470.0f, tx + w + 8.0f, 512.0f);
+            tx += w + 30.0f;
+        }
+        line(canvas, 890.0f, 516.0f, 1250.0f, 516.0f, 0x22FFFFFF, 1.2f);
+        // Música: fuente + título
+        box(canvas, 900.0f, 534.0f, 940.0f, 560.0f, 4.0f, 0x33FFFFFF, 0, 0.0f);
+        if (this.s.mPlaying) {
+            Icons.pause(canvas, this.p, 920.0f, 547.0f, 9.0f, -1);
+        } else {
+            Icons.play(canvas, this.p, 921.0f, 547.0f, 9.0f, -1);
+        }
+        addHit(111, 896.0f, 528.0f, 944.0f, 566.0f);
+        txtFit(canvas, titleOf(), 954.0f, 546.0f, 290.0f, 15.0f, 11.0f, -1, TF_M, Paint.Align.LEFT);
+        txtFit(canvas, this.s.mArtist, 954.0f, 566.0f, 290.0f, 13.0f, 10.0f, -5589811, TF, Paint.Align.LEFT);
+        addHit(113, 950.0f, 528.0f, 1250.0f, 574.0f);
+        // Clima en la franja derecha
+        Icons.weather(canvas, this.p, 1150.0f, 650.0f, 34.0f, this.s.wIcon, -15066054);
+        txt(canvas, this.s.wTemp, 1176.0f, 660.0f, 22.0f, -1, TF_B, Paint.Align.LEFT);
+        addHit(HomeRenderer.HIT_WEATHER, 1120.0f, 620.0f, 1260.0f, 680.0f);
     }
 
     private void cluster(Canvas canvas) {
