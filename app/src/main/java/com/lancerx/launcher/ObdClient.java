@@ -721,10 +721,12 @@ final class ObdClient implements Runnable {
                 sb.append("ATRV (voltaje) → ").append(open.send("ATRV", 1500).replace("\n", " ").trim()).append('\n');
                 String trim = open.send("0100", 8000).replace("\n", " ").trim();
                 sb.append("0100 (PIDs) → ").append(trim).append('\n');
-                sb.append("Temp. motor → ").append(parsePid(open.send("0105", 3000), "0105", 1) == null ? "sin dato (¿llave en contacto y motor?)" : (r0[0] - 40) + " °C").append('\n');
+                int[] tempPid = parsePid(open.send("0105", 3000), "0105", 1);
+                sb.append("Temp. motor → ").append(tempPid == null ? "sin dato (¿llave en contacto y motor?)" : (tempPid[0] - 40) + " °C").append('\n');
                 int[] parsePid = parsePid(open.send("010D", 3000), "010D", 1);
                 sb.append("Velocidad → ").append(parsePid == null ? "sin dato" : parsePid[0] + " km/h").append('\n');
-                sb.append("Flujo de aire (consumo) → ").append(parsePid(open.send("0110", 3000), "0110", 2) == null ? "sin dato (este auto puede no reportarlo)" : ((r0[1] + (r0[0] * 256)) / 100.0f) + " g/s").append('\n');
+                int[] mafPid = parsePid(open.send("0110", 3000), "0110", 2);
+                sb.append("Flujo de aire (consumo) → ").append(mafPid == null ? "sin dato (este auto puede no reportarlo)" : ((mafPid[1] + (mafPid[0] * 256)) / 100.0f) + " g/s").append('\n');
                 sb.append((trim.contains("UNABLE") || trim.contains("ERROR")) ? "\n⚠ El escáner responde pero no habla con el auto: pon la llave en contacto/arranca." : "\n✓ Conexión correcta.");
             } catch (Throwable th) {
                 sb.append("Error durante la prueba: ").append(String.valueOf(th.getMessage()));

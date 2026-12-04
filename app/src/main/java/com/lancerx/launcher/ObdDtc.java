@@ -85,11 +85,12 @@ public final class ObdDtc {
     }
 
     public static List<Integer> parseSupported(String str, int i) {
-        if (parseMode01Raw(str, i).get(Integer.valueOf(i)) == null) {
+        int[] raw = parseMode01Raw(str, i).get(Integer.valueOf(i));
+        if (raw == null) {
             return null;
         }
         ArrayList arrayList = new ArrayList();
-        long j = (r0[0] << 24) | (r0[1] << 16) | (r0[2] << 8) | r0[3];
+        long j = ((long) raw[0] << 24) | ((long) raw[1] << 16) | ((long) raw[2] << 8) | raw[3];
         for (int i2 = 1; i2 <= 32; i2++) {
             if (((1 << (32 - i2)) & j) != 0) {
                 arrayList.add(Integer.valueOf(i + i2));

@@ -451,7 +451,7 @@ public final class ObdRenderer {
             }
             int i3 = i2 % 6;
             int i4 = i3 / 2;
-            float f = i2 / 6 == 0 ? 98.0f + ((i3 % 2) * 164.0f) : ((this.dw - 14.0f) - 84.0f) - ((1 - r3) * 164.0f);
+            float f = i2 / 6 == 0 ? 98.0f + ((i3 % 2) * 164.0f) : ((this.dw - 14.0f) - 84.0f) - ((1 - (i3 % 2)) * 164.0f);
             float f2 = 150.0f + (i4 * 164.0f);
             int i5 = T_PID[i2];
             ObdPids.Def def = ObdPids.get(i5);
@@ -1016,8 +1016,9 @@ public final class ObdRenderer {
             this.p.setColor(intValue);
             canvas.drawRoundRect(this.r, 12.0f, 12.0f, this.p);
             txt(canvas, (String) objArr[1], f + 46.0f, (rowHeight / 2.0f) + f2 + 8.0f, 21.0f, TXT, TF_B, Paint.Align.CENTER);
-            float size = (((rowHeight / 2.0f) + f2) - ((r1.size() - 1) * 11.0f)) + 6.0f;
-            Iterator<String> it = wrap(ObdDtc.describe((String) objArr[1]), f3 - 110.0f, 17.0f, TF).iterator();
+            List<String> descLines = wrap(ObdDtc.describe((String) objArr[1]), f3 - 110.0f, 17.0f, TF);
+            float size = (((rowHeight / 2.0f) + f2) - ((descLines.size() - 1) * 11.0f)) + 6.0f;
+            Iterator<String> it = descLines.iterator();
             while (it.hasNext()) {
                 txt(canvas, it.next(), f + 108.0f, size, 17.0f, TXT, TF, Paint.Align.LEFT);
                 size += 22.0f;

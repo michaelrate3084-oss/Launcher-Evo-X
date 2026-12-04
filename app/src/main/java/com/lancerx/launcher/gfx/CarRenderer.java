@@ -146,7 +146,8 @@ public final class CarRenderer {
         }
         int max = Math.max(1, this.stride);
         int i = N / max;
-        float floor = ((f4 / 1.0f) / max) - (((float) Math.floor(r0 / i)) * i);
+        float angleFrames = (f4 / 1.0f) / max;
+        float floor = angleFrames - (((float) Math.floor(angleFrames / i)) * i);
         int i2 = ((int) floor) % i;
         float f6 = floor - ((int) floor);
         int i3 = i2 * max;
@@ -213,7 +214,7 @@ public final class CarRenderer {
     }
 
     private static int blendWhite(int i, float f) {
-        return ((((i >> 16) & 255) + ((int) ((255 - r0) * f))) << 16) | ((((i >> 8) & 255) + ((int) ((255 - r1) * f))) << 8) | ((i & 255) + ((int) ((255 - r2) * f)));
+        return ((((i >> 16) & 255) + ((int) ((255 - ((i >> 16) & 255)) * f))) << 16) | ((((i >> 8) & 255) + ((int) ((255 - ((i >> 8) & 255)) * f))) << 8) | ((i & 255) + ((int) ((255 - (i & 255)) * f)));
     }
 
     private void drawLamps(Canvas canvas, Bitmap[] bitmapArr, int i, int i2, float f) {
