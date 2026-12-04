@@ -14,13 +14,13 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.SweepGradient;
 import android.graphics.Typeface;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import com.lancerx.launcher.gfx.TachDial;
 import java.io.InputStream;
 import java.util.Locale;
 
@@ -68,8 +68,6 @@ public final class IntroView extends View {
     private static final long T_TRANS = 2400;
     private static final long T_END = 3500;
 
-    private static final float ARC_START = 135f;
-    private static final float ARC_SWEEP = 270f;
 
     private final AssetManager assets;
     private Host host;
@@ -83,34 +81,19 @@ public final class IntroView extends View {
     private final Paint bodyPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint lampPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint redTickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint arcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint arcGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint needlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint numPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint unitPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint markPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint markXPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Matrix tmpM = new Matrix();
-    private SweepGradient arcShader;
     private LinearGradient markShader;
 
     private final RectF carRect = new RectF();
     private final RectF center = new RectF();
     private final RectF target = new RectF();
-    private final RectF arcRect = new RectF();
 
     // Geometría del tacómetro
+    private final TachDial dial = new TachDial();
     private float cx, cy, R;
-    private float[] minorTicks = new float[0];
-    private float[] majorTicks = new float[0];
-    private float[] redTicks = new float[0];
-    private float[] labelXY = new float[0];
-    private String[] labels = new String[0];
     private int dispMax = 240;
     private float unitMul = 1f;
     private String unitText = "km/h";
@@ -126,28 +109,7 @@ public final class IntroView extends View {
         lampPaint.setColor(Color.rgb(225, 238, 255));
         lampPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
         glowPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
-        arcGlowPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
 
-        tickPaint.setColor(Color.rgb(205, 212, 225));
-        tickPaint.setStrokeCap(Paint.Cap.ROUND);
-        redTickPaint.setColor(Color.rgb(235, 55, 55));
-        redTickPaint.setStrokeCap(Paint.Cap.ROUND);
-        trackPaint.setStyle(Paint.Style.STROKE);
-        trackPaint.setColor(Color.rgb(90, 98, 112));
-        arcPaint.setStyle(Paint.Style.STROKE);
-        arcPaint.setStrokeCap(Paint.Cap.ROUND);
-        arcGlowPaint.setStyle(Paint.Style.STROKE);
-        arcGlowPaint.setStrokeCap(Paint.Cap.ROUND);
-        needlePaint.setStrokeCap(Paint.Cap.ROUND);
-        labelPaint.setColor(Color.rgb(170, 178, 192));
-        labelPaint.setTextAlign(Paint.Align.CENTER);
-        labelPaint.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        numPaint.setColor(Color.WHITE);
-        numPaint.setTextAlign(Paint.Align.CENTER);
-        numPaint.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC));
-        unitPaint.setColor(Color.rgb(150, 160, 178));
-        unitPaint.setTextAlign(Paint.Align.CENTER);
-        unitPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         markPaint.setTextAlign(Paint.Align.LEFT);
         markPaint.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC));
         markXPaint.setTextAlign(Paint.Align.LEFT);
@@ -306,8 +268,8 @@ public final class IntroView extends View {
     private void buildGeometry(int w, int h) {
         if (w <= 0 || h <= 0) return;
         cx = w / 2f;
-        cy = h * 0.47f;
-        R = Math.min(h * 0.40f, w * 0.30f);
+        cy = h * 0.46f;
+        R = Math.min(h * 0.33f, w * 0.24f);
 
         // Unidades y máximo igual que el velocímetro del launcher.
         int kmhMax = Prefs.geti(Prefs.SPEED_MAX, ObdData.HN);
@@ -316,68 +278,13 @@ public final class IntroView extends View {
         unitText = mph ? "mph" : "km/h";
         dispMax = mph ? niceRound(kmhMax * unitMul) : Math.max(10, kmhMax);
 
-        int majorStep = dispMax > 150 ? 20 : 10;
-        int minorStep = majorStep / 2;
-        int nMinor = dispMax / minorStep + 1;
-        float redFrom = dispMax * 0.85f;
+        // Mismo tacómetro que el tema "Tacómetro rojo"; toma el color neón si está activo.
+        int base = (Prefs.has(Prefs.NEON_COLOR) && Prefs.getb(Prefs.NEON_ON, true))
+                ? (Prefs.geti(Prefs.NEON_COLOR, 0) & 0xFFFFFF) | 0xFF000000 : 0xFFE0221C;
+        dial.configure(cx, cy, R, base);
 
-        float[] mi = new float[nMinor * 4];
-        float[] ma = new float[nMinor * 4];
-        float[] rd = new float[nMinor * 4];
-        float[] lab = new float[nMinor * 2];
-        String[] labs = new String[nMinor];
-        int ni = 0, na = 0, nr = 0, nl = 0;
-        for (int i = 0; i < nMinor; i++) {
-            int val = i * minorStep;
-            boolean isMajor = val % majorStep == 0;
-            float ang = (float) Math.toRadians(ARC_START + ARC_SWEEP * val / dispMax);
-            float cs = (float) Math.cos(ang), sn = (float) Math.sin(ang);
-            float r0 = isMajor ? 0.86f * R : 0.91f * R;
-            float r1 = 0.97f * R;
-            float[] dst;
-            int di;
-            if (isMajor) {
-                if (val >= redFrom) { dst = rd; di = nr; nr += 4; } else { dst = ma; di = na; na += 4; }
-            } else {
-                dst = mi; di = ni; ni += 4;
-            }
-            dst[di] = cx + cs * r0; dst[di + 1] = cy + sn * r0;
-            dst[di + 2] = cx + cs * r1; dst[di + 3] = cy + sn * r1;
-            if (isMajor && (val / majorStep) % 2 == 0) {
-                lab[nl * 2] = cx + cs * 0.72f * R;
-                lab[nl * 2 + 1] = cy + sn * 0.72f * R;
-                labs[nl] = String.valueOf(val);
-                nl++;
-            }
-        }
-        minorTicks = java.util.Arrays.copyOf(mi, ni);
-        majorTicks = java.util.Arrays.copyOf(ma, na);
-        redTicks = java.util.Arrays.copyOf(rd, nr);
-        labelXY = java.util.Arrays.copyOf(lab, nl * 2);
-        labels = java.util.Arrays.copyOf(labs, nl);
-
-        tickPaint.setStrokeWidth(Math.max(2f, R * 0.012f));
-        redTickPaint.setStrokeWidth(Math.max(2f, R * 0.012f));
-        float arcW = Math.max(4f, R * 0.04f);
-        trackPaint.setStrokeWidth(arcW);
-        arcPaint.setStrokeWidth(arcW);
-        arcGlowPaint.setStrokeWidth(arcW * 2.6f);
-        arcRect.set(cx - 0.80f * R, cy - 0.80f * R, cx + 0.80f * R, cy + 0.80f * R);
-        labelPaint.setTextSize(R * 0.075f);
-        numPaint.setTextSize(R * 0.27f);
-        unitPaint.setTextSize(R * 0.085f);
-        needlePaint.setStrokeWidth(Math.max(3f, R * 0.016f));
-
-        // Degradado de la barra: azul-blanco → rojo (0 = inicio del arco, 135°).
-        arcShader = new SweepGradient(cx, cy,
-                new int[]{Color.rgb(120, 190, 255), Color.rgb(235, 245, 255), Color.rgb(255, 120, 90), Color.rgb(235, 40, 45), Color.rgb(235, 40, 45)},
-                new float[]{0f, 0.45f, 0.64f, 0.75f, 1f});
-        tmpM.setRotate(ARC_START, cx, cy);
-        arcShader.setLocalMatrix(tmpM);
-        arcPaint.setShader(arcShader);
-
-        // Wordmark "EVO X": tamaño y degradado con brillo que barre.
-        float ms = R * 0.21f;
+        // Wordmark "EVO X" debajo del conjunto.
+        float ms = R * 0.17f;
         markPaint.setTextSize(ms);
         markXPaint.setTextSize(ms);
         markShader = new LinearGradient(-R * 0.5f, 0, R * 0.5f, 0,
@@ -385,10 +292,10 @@ public final class IntroView extends View {
                 new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
         markPaint.setShader(markShader);
 
-        // Rectángulo del auto centrado dentro del aro.
-        float bw = R * 1.55f;
+        // Auto delante del dial, en su parte baja.
+        float bw = R * 1.45f;
         float bh = bw * body.getHeight() / body.getWidth();
-        float ccy = cy + R * 0.14f;
+        float ccy = cy + R * 0.70f;
         center.set(cx - bw / 2f, ccy - bh / 2f, cx + bw / 2f, ccy + bh / 2f);
         geoReady = true;
     }
@@ -480,7 +387,18 @@ public final class IntroView extends View {
         // 1) Fondo negro que deja ver el launcher.
         c.drawColor(Color.argb(a255(1f - reveal), 0, 0, 0));
 
-        // 2) Auto: del centro del aro a su lugar real.
+        // 2) Tacómetro rojo (detrás del auto): se encoge hacia su centro y se desvanece al viajar el auto.
+        float ringA = smooth((t - T_RING0) / 450f) * (1f - smooth(p * 1.6f));
+        if (ringA > 0.002f) {
+            float v = gaugeValue(t);
+            float s = 1f - 0.35f * p;
+            c.save();
+            c.scale(s, s, cx, cy);
+            dial.draw(c, v * TachDial.MAX_K, ringA, String.valueOf(Math.round(v * dispMax)), unitText);
+            c.restore();
+        }
+
+        // 3) Auto: del frente del dial a su lugar real en el launcher.
         if (targetOk) {
             carRect.set(lerp(center.left, target.left, p), lerp(center.top, target.top, p),
                     lerp(center.right, target.right, p), lerp(center.bottom, target.bottom, p));
@@ -493,7 +411,7 @@ public final class IntroView extends View {
             c.drawBitmap(body, null, carRect, bodyPaint);
         }
 
-        // 3) Faros + resplandor (se apagan al llegar; el auto real manda después).
+        // 4) Faros + resplandor (se apagan al llegar; el auto real manda después).
         float lamp = lampLevel(t) * (1f - smooth(p * 1.8f));
         if (lamp > 0.001f) {
             lampPaint.setAlpha(a255(lamp));
@@ -507,16 +425,6 @@ public final class IntroView extends View {
                 float flare = lamp * (1f - smooth((t - T_BODY0) / 600f) * 0.6f);
                 drawGlow(c, carRect.centerX(), ly, getWidth() * 0.55f, flare * 0.3f);
             }
-        }
-
-        // 4) Tacómetro.
-        float ringA = smooth((t - T_RING0) / 450f) * (1f - smooth(p * 1.6f));
-        if (ringA > 0.002f) {
-            float s = 1f - 0.35f * p;
-            c.save();
-            c.scale(s, s, cx, cy);
-            drawGauge(c, ringA, gaugeValue(t));
-            c.restore();
         }
 
         // 5) "EVO X".
@@ -538,46 +446,6 @@ public final class IntroView extends View {
         glowPaint.setShader(null);
     }
 
-    private void drawGauge(Canvas c, float a, float v) {
-        // Marcas
-        tickPaint.setAlpha(a255(a * 0.85f));
-        redTickPaint.setAlpha(a255(a));
-        c.drawLines(minorTicks, tickPaint);
-        c.drawLines(majorTicks, tickPaint);
-        c.drawLines(redTicks, redTickPaint);
-
-        // Números
-        labelPaint.setAlpha(a255(a * 0.9f));
-        for (int i = 0; i < labels.length; i++) {
-            c.drawText(labels[i], labelXY[i * 2], labelXY[i * 2 + 1] + R * 0.027f, labelPaint);
-        }
-
-        // Pista y barra activa (con resplandor)
-        trackPaint.setAlpha(a255(a * 0.55f));
-        c.drawArc(arcRect, ARC_START, ARC_SWEEP, false, trackPaint);
-        if (v > 0.002f) {
-            arcGlowPaint.setShader(arcShader);
-            arcGlowPaint.setAlpha(a255(a * 0.22f));
-            c.drawArc(arcRect, ARC_START, ARC_SWEEP * v, false, arcGlowPaint);
-            arcPaint.setAlpha(a255(a));
-            c.drawArc(arcRect, ARC_START, ARC_SWEEP * v, false, arcPaint);
-        }
-
-        // Aguja corta (no tapa al auto)
-        float ang = (float) Math.toRadians(ARC_START + ARC_SWEEP * v);
-        float cs = (float) Math.cos(ang), sn = (float) Math.sin(ang);
-        needlePaint.setColor(Color.argb(a255(a), 255, 255, 255));
-        c.drawLine(cx + cs * 0.56f * R, cy + sn * 0.56f * R, cx + cs * 0.97f * R, cy + sn * 0.97f * R, needlePaint);
-        needlePaint.setColor(Color.argb(a255(a), 235, 40, 45));
-        c.drawLine(cx + cs * 0.90f * R, cy + sn * 0.90f * R, cx + cs * 0.97f * R, cy + sn * 0.97f * R, needlePaint);
-
-        // Lectura digital en el hueco inferior
-        numPaint.setAlpha(a255(a));
-        unitPaint.setAlpha(a255(a * 0.9f));
-        c.drawText(String.valueOf(Math.round(v * dispMax)), cx, cy + 0.90f * R, numPaint);
-        c.drawText(unitText, cx, cy + 1.0f * R, unitPaint);
-    }
-
     private void drawWordmark(Canvas c, float a, long t) {
         String left = "E V O";
         String x = "X";
@@ -586,7 +454,7 @@ public final class IntroView extends View {
         float wx = markXPaint.measureText(x);
         float total = wl + gap + wx;
         float bx = cx - total / 2f;
-        float by = cy - R * 0.50f;
+        float by = cy + R * 1.36f;
 
         float sweep = lerp(-R * 0.6f, total + R * 0.6f, clamp01((t - 1300) / 900f));
         tmpM.setTranslate(bx - R * 0.5f + sweep, 0);

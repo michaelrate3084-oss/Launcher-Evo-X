@@ -14,6 +14,8 @@ public final class UiState {
     public boolean navActive;
     public Bitmap navIcon;
     public float speed;
+    /** RPM del motor (OBD); NaN si no hay dato reciente. */
+    public float rpm = Float.NaN;
     public int wIcon;
     public boolean wifi;
     public String time = "--:--";

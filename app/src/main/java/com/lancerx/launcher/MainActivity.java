@@ -305,6 +305,9 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
             speedKmh *= 0.621371f;
         }
         uiState.speed = speedKmh;
+        // RPM para el tacómetro: demo, o el último dato OBD si es reciente (menos de 3 s).
+        long rpmAge = android.os.SystemClock.elapsedRealtime() - ObdData.at[12];
+        uiState.rpm = bVar ? 3400.0f : ((ObdData.at[12] > 0 && rpmAge < 3000) ? ObdData.v[12] : Float.NaN);
         uiState.speedUnit = bVar2 ? "mph" : "km/h";
         uiState.speedMax = bVar2 ? Math.round((iVar * 0.621371f) / 10.0f) * 10 : iVar;
         uiState.gear = "D";
