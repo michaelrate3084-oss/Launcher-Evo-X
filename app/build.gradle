@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.lancerx.launcher'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.lancerx.launcher'
+        minSdk 19
+        // Igual que la APK original (v3.9): no subir sin probar permisos/Bluetooth.
+        targetSdk 28
+        // En GitHub Actions se toman de la etiqueta (v18 → versionCode 18).
+        versionCode((project.findProperty('vcode') ?: '18') as int)
+        versionName(project.findProperty('vname') ?: '3.9.1')
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('KEYSTORE_FILE')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    // Las imágenes .webp del auto ya vienen comprimidas.
+    androidResources {
+        noCompress 'webp'
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Evo X Launcher</string>
+    <string name="settings_name">Evo X Launcher · Ajustes</string>
+    <string name="split_desc">Solo permite al launcher activar la pantalla dividida para mostrar el mapa junto al auto. No lee el contenido de la pantalla.</string>
+</resources>
