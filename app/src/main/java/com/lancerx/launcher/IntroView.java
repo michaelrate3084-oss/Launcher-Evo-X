@@ -217,7 +217,7 @@ public final class IntroView extends View {
             AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
             // Si ya suena música, no encimar la intro.
             if (am != null && am.isMusicActive()) return;
-            mp = MediaPlayer.create(getContext(), R.raw.intro);
+            mp = MediaPlayer.create(getContext(), com.lancerx.launcher.R.raw.intro);
             if (mp != null) {
                 mp.setVolume(0.8f, 0.8f);
                 mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
