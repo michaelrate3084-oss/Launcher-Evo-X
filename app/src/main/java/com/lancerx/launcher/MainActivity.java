@@ -12,6 +12,7 @@ import android.content.res.Configuration;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.wifi.WifiManager;
+import android.graphics.RectF;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -128,18 +129,23 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
         loadDock();
         applyDesign();
         this.car.applyColor();
-        // Intro de faros cada vez que se vuelve al launcher (si está activada).
-        // Mientras corre, el auto 3D no anima, para no gastar doble.
-        if (Prefs.getb(Prefs.INTRO, true) && !this.intro.isPlaying()) {
-            this.intro.play(new Runnable() {
+        // Intro unificada cada vez que se vuelve al launcher (si está activada).
+        if (this.intro.isPlaying()) {
+            // ya está corriendo; nada que hacer
+        } else if (Prefs.getb(Prefs.INTRO, true)) {
+            // El launcher queda oculto y el auto real de frente y quieto hasta que
+            // la intro lo revele; así no hay parpadeo antes de que ella arranque.
+            this.home.setAlpha(0f);
+            this.car.setAlpha(0.01f);
+            this.car.holdAngle(IntroView.FRONT_FRAME);
+            this.car.setAnimating(true);
+            this.root.post(new Runnable() {
                 @Override
                 public void run() {
-                    if (MainActivity.this.resumed) {
-                        MainActivity.this.car.setAnimating(true);
-                    }
+                    MainActivity.this.startIntro();
                 }
             });
-        } else if (!this.intro.isPlaying()) {
+        } else {
             this.car.setAnimating(true);
         }
         this.lights.start();
@@ -186,6 +192,40 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
         }
         if (this.driveOn) {
             hideDrive();
+        }
+    }
+
+    private final IntroView.Host introHost = new IntroView.Host() {
+        @Override
+        public boolean getCarTarget(RectF out) {
+            return MainActivity.this.car.getCarRect(out);
+        }
+
+        @Override
+        public void onIntroFrame(float reveal, float carAlpha) {
+            MainActivity.this.home.setAlpha(reveal);
+            MainActivity.this.car.setAlpha(Math.max(0.01f, carAlpha));
+        }
+
+        @Override
+        public void onIntroEnd() {
+            MainActivity.this.home.setAlpha(1f);
+            MainActivity.this.car.setAlpha(1f);
+            MainActivity.this.car.releaseAngle();
+            if (MainActivity.this.resumed) {
+                MainActivity.this.car.setAnimating(true);
+            }
+        }
+    };
+
+    private void startIntro() {
+        if (!this.resumed) {
+            // Se pausó antes de arrancar: dejar todo normal.
+            this.introHost.onIntroEnd();
+            return;
+        }
+        if (!this.intro.isPlaying()) {
+            this.intro.play(this.introHost);
         }
     }
 

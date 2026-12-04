@@ -706,7 +706,8 @@ public class SettingsActivity extends Activity {
     /** Intro, ahorro de energía y actualizaciones (v3.9.1). */
     private void buildExtras() {
         LinearLayout section = section("Inicio, ahorro y actualizaciones");
-        toggle(section, "Animación de faros al volver al launcher", Prefs.INTRO, true, null);
+        toggle(section, "Animación de inicio (faros, tacómetro y auto)", Prefs.INTRO, true, null);
+        toggle(section, "Sonido de la animación (se omite si suena música)", Prefs.INTRO_SOUND, true, null);
         toggle(section, "Ahorro de energía (auto 3D a 20 fps en reposo)", Prefs.ECO, true, null);
         sub(section, "Versión instalada: " + Updater.installedName(this) + " (" + Updater.installedCode(this) + ")");
         button(section, "Buscar actualizaciones", new Runnable() {

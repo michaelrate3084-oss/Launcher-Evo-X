@@ -6,6 +6,7 @@ import android.graphics.Color;
 
 public final class Prefs {
     public static final String INTRO = "intro";
+    public static final String INTRO_SOUND = "intro_sound";
     public static final String ECO = "eco";
     public static final String ACT_OFF = "act_off";
     public static final String ACT_ON = "act_on";

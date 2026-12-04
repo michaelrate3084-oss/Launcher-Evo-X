@@ -28,6 +28,8 @@ public final class CarView extends View {
     volatile boolean eco = true;
     private volatile int ahead;
     private float angle;
+    /** Mientras es true el auto no gira (la intro lo deja de frente hasta entregarlo). */
+    private volatile boolean hold;
     private int appliedColor;
     private final AssetManager assets;
     private volatile int behind;
@@ -170,6 +172,29 @@ public final class CarView extends View {
         this.ox = f2;
         this.oy = f3;
         invalidate();
+    }
+
+    /** Fija el ángulo (cuadro) y detiene el giro hasta releaseAngle(). */
+    public void holdAngle(float degrees) {
+        this.angle = degrees;
+        this.vel = CarRenderer.EXT_T;
+        this.hold = true;
+        invalidate();
+    }
+
+    public void releaseAngle() {
+        this.hold = false;
+    }
+
+    /** Rectángulo (en coordenadas del padre) donde se dibuja el cuadro del auto. false si aún no hay layout. */
+    public boolean getCarRect(android.graphics.RectF out) {
+        if (this.unit <= 0f || getWidth() <= 0) {
+            return false;
+        }
+        float l = getLeft() + this.ox;
+        float t = getTop() + this.oy;
+        out.set(l, t, l + 760.0f * this.unit, t + 360.0f * this.unit);
+        return true;
     }
 
     public void setLights(boolean z) {
@@ -642,7 +667,7 @@ public final class CarView extends View {
         int i = this.stride;
         int wrap = wrap(((int) Math.floor((this.angle / 1.0f) / i)) * i);
         float f2 = (this.car.frames[wrap] == null || this.car.frames[wrap(wrap + i)] == null) ? 0.35f : 1.0f;
-        if (!this.down) {
+        if (!this.down && !this.hold) {
             if (iVar == 0) {
                 this.vel = (((360.0f / Math.max(6.0f, Prefs.getf(Prefs.SPIN_PERIOD, 20.0f))) - this.vel) * Math.min(1.0f, 0.7f * min)) + this.vel;
                 this.angle = (f2 * this.vel * min) + this.angle;
