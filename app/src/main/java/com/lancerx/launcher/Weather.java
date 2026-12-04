@@ -153,7 +153,7 @@ public final class Weather {
     }
 
     public static String reverseName(double d, double d2) {
-        String optString;
+        String optString = "";
         try {
             JSONObject jSONObject = new JSONObject(Tls12.get(String.format(Locale.US, "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.4f&longitude=%.4f&localityLanguage=es", Double.valueOf(d), Double.valueOf(d2))));
             optString = jSONObject.optString("city", "");
