@@ -4,7 +4,7 @@
 Línea de tiempo (s), sincronizada con IntroView.java:
   0.25-0.47  relés de los faros (parpadeo) + zumbido de xenón
   1.15-2.05  motor acelerando junto con el tacómetro, silbido de turbo
-  2.05-2.40  soplido de válvula (blow-off) y el motor baja
+  2.03-2.78  flutter del turbo (stu-tu-tu) y el motor baja
   2.40-3.60  golpe grave, barrido de aire y acorde suave con campanitas
 Uso: python3 tools/make_intro_sound.py
 """
@@ -100,12 +100,30 @@ f = 1800 + 3600 * smooth(tt / (tw1 - tw0)) ** 1.3
 env = smooth(tt / 0.3) * (1 - smooth((tt - 0.65) / 0.15))
 add(np.sin(2 * np.pi * np.cumsum(f) / SR) * env * 0.035 * (1 + 0.2 * np.sin(tt * 90)), tw0)
 
-# Soplido (blow-off)
-n = int(0.4 * SR)
+# Flutter del turbo sin válvula de alivio ("stu-tu-tu-tu") al soltar el acelerador
+fl0 = 2.03
+fl_len = 0.75
+pos = 0.0
+k = 0
+while pos < fl_len:
+    u = pos / fl_len
+    rate = 24.0 - 11.0 * u            # los golpes se van espaciando
+    amp = (1 - u) ** 1.4               # y perdiendo fuerza
+    n = int(0.05 * SR)
+    tt = np.arange(n) / SR
+    nz = rng.standard_normal(n)
+    nz = lowpass(nz, 2600.0) - lowpass(nz, 380.0)          # aire "chuf"
+    burst = nz * np.exp(-tt / 0.012) * np.minimum(1, tt / 0.0015)
+    thump = np.sin(2 * np.pi * (140 - 40 * u) * tt) * np.exp(-tt / 0.018)
+    chirp = np.sin(2 * np.pi * (900 + 300 * (k % 2)) * tt) * np.exp(-tt / 0.006) * 0.25
+    add((burst * 0.9 + thump * 0.6 + chirp) * amp, fl0 + pos, 0.55)
+    pos += 1.0 / rate
+    k += 1
+# silbido del turbo que cae mientras flutea
+n = int(fl_len * SR)
 tt = np.arange(n) / SR
-nz = rng.standard_normal(n)
-nz = nz - lowpass(nz, 1800.0)
-add(nz * np.exp(-tt / 0.11) * 0.25 * np.minimum(1, tt / 0.004), 2.05)
+f = 5200 - 3800 * smooth(tt / fl_len)
+add(np.sin(2 * np.pi * np.cumsum(f) / SR) * (1 - tt / fl_len) ** 2 * 0.03, fl0)
 
 # --- Transición: golpe grave, aire, acorde y campanitas -------------------
 n = int(0.7 * SR)
