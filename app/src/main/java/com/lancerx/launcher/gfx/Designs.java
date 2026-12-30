@@ -20,7 +20,7 @@ public final class Designs {
     private UiState s;
     public static final String[] NAMES = {"Clásico", "Hero", "CarPlay", "Instrumentos", "Columna", "Cristal neón", "HUD", "Deportivo", "Claro", "Cinematográfico", "Tacómetro rojo"};
     public static final int COUNT = NAMES.length;
-    private static final float[][] ANCHOR = {new float[]{CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T}, new float[]{640.0f, 548.0f, 1020.0f, 1.0f}, new float[]{450.0f, 392.0f, 640.0f, 1.0f}, new float[]{640.0f, 474.0f, 520.0f, 1.0f}, new float[]{860.0f, 468.0f, 860.0f, 1.0f}, new float[]{640.0f, 560.0f, 980.0f, 1.0f}, new float[]{640.0f, 484.0f, 780.0f, 1.0f}, new float[]{850.0f, 522.0f, 840.0f, 1.5f}, new float[]{470.0f, 540.0f, 820.0f, 1.0f}, new float[]{640.0f, 536.0f, 1000.0f, 1.0f}, new float[]{1075.0f, 392.0f, 430.0f, 2.0f}};
+    private static final float[][] ANCHOR = {new float[]{CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T}, new float[]{640.0f, 548.0f, 1020.0f, 1.0f}, new float[]{600.0f, 640.0f, 300.0f, 1.0f}, new float[]{640.0f, 474.0f, 520.0f, 1.0f}, new float[]{860.0f, 468.0f, 860.0f, 1.0f}, new float[]{640.0f, 560.0f, 980.0f, 1.0f}, new float[]{640.0f, 484.0f, 780.0f, 1.0f}, new float[]{850.0f, 522.0f, 840.0f, 1.5f}, new float[]{470.0f, 540.0f, 820.0f, 1.0f}, new float[]{640.0f, 536.0f, 1000.0f, 1.0f}, new float[]{1075.0f, 392.0f, 430.0f, 2.0f}};
     private static final Typeface TF = Typeface.create("sans-serif", 0);
     private static final Typeface TF_L = Typeface.create("sans-serif-light", 0);
     private static final Typeface TF_M = Typeface.create("sans-serif-medium", 0);
@@ -448,29 +448,48 @@ public final class Designs {
             dockIcon(canvas, iArr[i2], 68.0f, (i2 * 100) + 150, 66.0f);
             i = i2 + 1;
         }
-        glass(canvas, 140.0f, 16.0f, 760.0f + (2.0f * this.e), 704.0f, 34.0f);
-        speedText(canvas, 180.0f, 590.0f, 64.0f, -1, TF_BI, Paint.Align.LEFT);
-        txt(canvas, this.s.speedUnit, 180.0f + tw(String.valueOf(Math.round(this.s.speed)), 64.0f, TF_BI) + 12.0f, 590.0f, 18.0f, -6247736, TF, Paint.Align.LEFT);
-        addHit(122, 170.0f, 520.0f, 380.0f, 600.0f);
-        txt(canvas, "Viaje: " + this.s.statVal[1] + " " + this.s.statUnit[1], 180.0f, 664.0f, 14.0f, -6905666, TF, Paint.Align.LEFT);
-        at(canvas, 1.0f);
-        title(canvas, 450.0f, 70.0f, 19.0f, -1315080, false);
-        txt(canvas, "Lancer Evolution X", 450.0f, 108.0f, 14.0f, -6247736, TF, Paint.Align.CENTER);
-        at(canvas, 2.0f);
-        String[] strArr = {"Consumo", "Motor", "Batería"};
-        String[] strArr2 = {this.s.statVal[0] + " " + this.s.statUnit[0], this.s.statVal[2] + " " + this.s.statUnit[2], this.s.statVal[3] + " " + this.s.statUnit[3]};
-        int i3 = 0;
-        while (true) {
-            int i4 = i3;
-            if (i4 >= 3) {
-                break;
-            }
-            float f = (i4 * 118) + 390;
-            txt(canvas, strArr[i4], f, 612.0f, 12.0f, -6905666, TF, Paint.Align.LEFT);
-            txt(canvas, strArr2[i4], f, 640.0f, 17.0f, -986118, TF_M, Paint.Align.LEFT);
-            i3 = i4 + 1;
+        // Panel grande: mapa (vector, OpenFreeMap) con el auto y la velocidad en la franja de abajo.
+        float mR = 760.0f + (2.0f * this.e);
+        this.r.set(140.0f, 16.0f, mR, 704.0f);
+        com.lancerx.launcher.MapTiles map = com.lancerx.launcher.MapTiles.peek();
+        if (map != null) {
+            canvas.save();
+            android.graphics.Path clip = new android.graphics.Path();
+            clip.addRoundRect(this.r, 34.0f, 34.0f, android.graphics.Path.Direction.CW);
+            canvas.clipPath(clip);
+            float zoom = 16.6f - Math.min(2.2f, Math.max(0.0f, this.s.speed) / 45.0f);
+            RectF mapBox = new RectF(140.0f, 16.0f, mR, 560.0f);
+            map.draw(canvas, mapBox, zoom, 256.0f);
+            // Degradado hacia la franja inferior
+            this.p.setStyle(Paint.Style.FILL);
+            this.p.setShader(new LinearGradient(0, 440.0f, 0, 600.0f, 0, -854638571, Shader.TileMode.CLAMP));
+            canvas.drawRect(140.0f, 440.0f, mR, 704.0f, this.p);
+            this.p.setShader(null);
+            canvas.restore();
+            this.p.setStyle(Paint.Style.STROKE);
+            this.p.setStrokeWidth(1.2f);
+            this.p.setColor(419430399);
+            canvas.drawRoundRect(this.r, 34.0f, 34.0f, this.p);
+            this.p.setStyle(Paint.Style.FILL);
+        } else {
+            glass(canvas, 140.0f, 16.0f, mR, 704.0f, 34.0f);
         }
-        addHit(121, 380.0f, 596.0f, 750.0f, 700.0f);
+        addHit(HomeRenderer.HIT_NAV_OPEN, 140.0f, 90.0f, mR, 540.0f);
+        // Datos del auto en una barra translúcida arriba del mapa
+        box(canvas, 160.0f, 32.0f, mR - 20.0f, 84.0f, 18.0f, -1307964134, 419430399, 1.0f);
+        String[] strArr = {"Consumo", "Viaje", "Motor", "Batería"};
+        float colW = ((mR - 20.0f) - 160.0f) / 4.0f;
+        for (int i3 = 0; i3 < 4; i3++) {
+            float fx = 178.0f + (i3 * colW);
+            txt(canvas, strArr[i3], fx, 52.0f, 11.0f, -6905666, TF, Paint.Align.LEFT);
+            txtFit(canvas, this.s.statVal[i3] + " " + this.s.statUnit[i3], fx, 74.0f, colW - 14.0f, 16.0f, 11.0f, -986118, TF_M, Paint.Align.LEFT);
+        }
+        addHit(121, 160.0f, 32.0f, mR - 20.0f, 84.0f);
+        speedText(canvas, 172.0f, 664.0f, 60.0f, -1, TF_BI, Paint.Align.LEFT);
+        txt(canvas, this.s.speedUnit, 172.0f + tw(String.valueOf(Math.round(this.s.speed)), 60.0f, TF_BI) + 10.0f, 664.0f, 17.0f, -6247736, TF, Paint.Align.LEFT);
+        txt(canvas, this.s.navActive ? this.s.navTitle : "Toca el mapa para navegar", 174.0f, 690.0f, 13.0f, -6905666, TF, Paint.Align.LEFT);
+        addHit(122, 160.0f, 600.0f, 380.0f, 700.0f);
+        at(canvas, 2.0f);
         glass(canvas, 780.0f, 16.0f, 1264.0f, 250.0f, 34.0f);
         addHit(120, 780.0f, 16.0f, 1264.0f, 140.0f);
         Icons.weather(canvas, this.p, 850.0f, 92.0f, 62.0f, this.s.wIcon, -15066054);

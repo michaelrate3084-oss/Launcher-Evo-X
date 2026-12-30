@@ -1,0 +1,486 @@
+package com.lancerx.launcher;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.os.SystemClock;
+import android.util.LruCache;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Set;
+import java.util.zip.GZIPInputStream;
+import org.json.JSONObject;
+
+/**
+ * Mapa ligero propio (sin librerías): mosaicos vectoriales de OpenFreeMap (datos © OpenStreetMap),
+ * decodificados (formato Mapbox Vector Tile) y dibujados en un Canvas con estilo oscuro.
+ *
+ * - Descarga en un solo hilo, solo lo que se ve; caché en memoria (24 mosaicos ya convertidos a Path)
+ *   y en disco (hasta ~600 archivos .pbf en la caché de la app).
+ * - Se dibuja girado hacia donde va el auto (rumbo del GPS).
+ */
+public final class MapTiles {
+    private static final String TILEJSON = "https://tiles.openfreemap.org/planet";
+    private static final int SRC_MAX_Z = 14;
+    private static final int MAX_DISK = 600;
+
+    private static MapTiles inst;
+
+    /** La instancia ya creada (o null si MainActivity aún no la creó). */
+    public static MapTiles peek() {
+        return inst;
+    }
+
+    public static synchronized MapTiles get(Context c) {
+        if (inst == null) inst = new MapTiles(c.getApplicationContext());
+        return inst;
+    }
+
+    /** Se llama (en cualquier hilo) cuando llega un mosaico nuevo, para redibujar. */
+    public static volatile Runnable onUpdate;
+
+    // ---- Posición (la actualiza Telemetry)
+    public static volatile double lat = Double.NaN, lon = Double.NaN;
+    public static volatile float bearing;
+
+    private final File dir;
+    private volatile String urlTemplate;
+    private final LruCache<Long, Tile> mem = new LruCache<>(24);
+    private final Set<Long> queued = new HashSet<>();
+    private final LinkedList<Long> queue = new LinkedList<>();
+    private final Set<Long> failed = new HashSet<>();
+    private Thread worker;
+
+    // ---- Pinturas
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint arrow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path tmp = new Path();
+    private float shownBearing;
+
+    private static final int BG = 0xFF1A1D23;
+    private static final int WATER = 0xFF1B3047;
+    private static final int PARK = 0xFF1D2820;
+    private static final int BUILDING = 0xFF252931;
+    private static final int[] ROAD_COL = {0xFF343944, 0xFF4A505C, 0xFF656C7A, 0xFF8A93A3, 0xFFC08445};
+    private static final float[] ROAD_W = {1.6f, 2.4f, 3.6f, 4.8f, 6.0f};
+
+    /** Mosaico ya convertido: Paths en coordenadas 0..extent. */
+    private static final class Tile {
+        float extent = 4096f;
+        final Path water = new Path();
+        final Path park = new Path();
+        final Path building = new Path();
+        final Path[] roads = {new Path(), new Path(), new Path(), new Path(), new Path()};
+    }
+
+    private MapTiles(Context c) {
+        dir = new File(c.getCacheDir(), "map");
+        dir.mkdirs();
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        stroke.setStrokeJoin(Paint.Join.ROUND);
+        fill.setStyle(Paint.Style.FILL);
+        text.setColor(0xCCFFFFFF);
+        text.setTextAlign(Paint.Align.RIGHT);
+    }
+
+    private static long key(int z, int x, int y) {
+        return ((long) z << 50) | ((long) x << 25) | y;
+    }
+
+    // ------------------------------------------------------------------ dibujo
+
+    /**
+     * Dibuja el mapa en el rectángulo dado (coordenadas del canvas actual).
+     * @param zoom zoom de pantalla (p. ej. 16)
+     * @param tilePx tamaño de un mosaico en unidades del canvas
+     */
+    public void draw(Canvas c, RectF box, float zoom, float tilePx) {
+        c.drawColor(BG);
+        double la = lat, lo = lon;
+        if (Double.isNaN(la)) {
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize(tilePx * 0.07f);
+            c.drawText("Esperando GPS…", box.centerX(), box.centerY(), text);
+            text.setTextAlign(Paint.Align.RIGHT);
+            return;
+        }
+        int z = Math.min(SRC_MAX_Z, (int) Math.floor(zoom));
+        float scale = (float) Math.pow(2, zoom - z) * tilePx;   // tamaño en pantalla de un mosaico de nivel z
+        double n = Math.pow(2, z);
+        double wx = (lo + 180.0) / 360.0 * n;
+        double rl = Math.toRadians(la);
+        double wy = (1 - Math.log(Math.tan(rl) + 1 / Math.cos(rl)) / Math.PI) / 2 * n;
+
+        // Suavizar el giro
+        float d = ((bearing - shownBearing + 540f) % 360f) - 180f;
+        shownBearing = (shownBearing + d * 0.35f + 360f) % 360f;
+
+        float ax = box.centerX();
+        float ay = box.top + box.height() * 0.62f;   // el auto un poco abajo: se ve más camino adelante
+        float reach = (float) Math.hypot(box.width(), box.height()) / scale + 1;
+        int tx0 = (int) Math.floor(wx - reach), tx1 = (int) Math.floor(wx + reach);
+        int ty0 = (int) Math.floor(wy - reach), ty1 = (int) Math.floor(wy + reach);
+
+        c.save();
+        c.rotate(-shownBearing, ax, ay);
+        boolean missing = false;
+        for (int pass = 0; pass < 3; pass++) {
+            for (int ty = ty0; ty <= ty1; ty++) {
+                for (int tx = tx0; tx <= tx1; tx++) {
+                    if (ty < 0 || ty >= n) continue;
+                    int x = (int) (((tx % (int) n) + n) % n);
+                    Tile t = tile(z, x, ty);
+                    if (t == null) { missing = true; continue; }
+                    float sx = ax + (float) ((tx - wx) * scale);
+                    float sy = ay + (float) ((ty - wy) * scale);
+                    float k = scale / t.extent;
+                    c.save();
+                    c.translate(sx, sy);
+                    c.scale(k, k);
+                    if (pass == 0) {
+                        fill.setColor(WATER); c.drawPath(t.water, fill);
+                        fill.setColor(PARK); c.drawPath(t.park, fill);
+                        if (zoom >= 15.5f) { fill.setColor(BUILDING); c.drawPath(t.building, fill); }
+                    } else {
+                        // pass 1: bordes oscuros; pass 2: relleno de calle
+                        for (int r = 0; r < 5; r++) {
+                            float w = ROAD_W[r] * tilePx / 256f * (zoom >= 16 ? 1.3f : 1f);
+                            stroke.setStrokeWidth((pass == 1 ? w + 1.6f * tilePx / 256f : w) / k);
+                            stroke.setColor(pass == 1 ? 0xFF111317 : ROAD_COL[r]);
+                            c.drawPath(t.roads[r], stroke);
+                        }
+                    }
+                    c.restore();
+                }
+            }
+        }
+        c.restore();
+
+        // Flecha del auto
+        float s = tilePx * 0.075f;
+        tmp.reset();
+        tmp.moveTo(ax, ay - s);
+        tmp.lineTo(ax + s * 0.72f, ay + s * 0.75f);
+        tmp.lineTo(ax, ay + s * 0.38f);
+        tmp.lineTo(ax - s * 0.72f, ay + s * 0.75f);
+        tmp.close();
+        arrow.setStyle(Paint.Style.FILL);
+        arrow.setColor(0x553D8BFF);
+        c.drawCircle(ax, ay + s * 0.1f, s * 1.9f, arrow);
+        arrow.setColor(0xFF3D8BFF);
+        c.drawPath(tmp, arrow);
+        arrow.setStyle(Paint.Style.STROKE);
+        arrow.setStrokeWidth(s * 0.16f);
+        arrow.setStrokeJoin(Paint.Join.ROUND);
+        arrow.setColor(Color.WHITE);
+        c.drawPath(tmp, arrow);
+
+        // Atribución (obligatoria por la licencia de los datos)
+        text.setTextSize(tilePx * 0.04f);
+        c.drawText("© OpenStreetMap · OpenFreeMap", box.right - tilePx * 0.05f, box.top + tilePx * 0.08f, text);
+        if (missing) kick();
+    }
+
+    // ------------------------------------------------------------- mosaicos
+
+    private Tile tile(int z, int x, int y) {
+        long k = key(z, x, y);
+        Tile t = mem.get(k);
+        if (t != null) return t;
+        synchronized (queue) {
+            if (!queued.contains(k) && !failed.contains(k)) {
+                queued.add(k);
+                queue.addFirst(k);   // lo más reciente primero
+                while (queue.size() > 30) queued.remove(queue.removeLast());
+            }
+        }
+        // Mientras llega: usar el padre (un nivel menos) si está en memoria
+        return null;
+    }
+
+    private synchronized void kick() {
+        if (worker != null && worker.isAlive()) {
+            synchronized (queue) { queue.notifyAll(); }
+            return;
+        }
+        worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                loop();
+            }
+        }, "map-tiles");
+        worker.setPriority(Thread.MIN_PRIORITY);
+        worker.start();
+    }
+
+    private void loop() {
+        long idleSince = SystemClock.elapsedRealtime();
+        while (true) {
+            Long k;
+            synchronized (queue) {
+                k = queue.poll();
+                if (k == null) {
+                    if (SystemClock.elapsedRealtime() - idleSince > 20000) return; // se duerme sin trabajo
+                    try { queue.wait(2000); } catch (InterruptedException e) { return; }
+                    continue;
+                }
+            }
+            idleSince = SystemClock.elapsedRealtime();
+            int z = (int) (k >> 50), x = (int) ((k >> 25) & 0x1FFFFFF), y = (int) (k & 0x1FFFFFF);
+            try {
+                byte[] data = load(z, x, y);
+                Tile t = parse(data);
+                mem.put(k, t);
+                Runnable r = onUpdate;
+                if (r != null) r.run();
+            } catch (Throwable e) {
+                synchronized (queue) { failed.add(k); }
+                SystemClock.sleep(500);
+            } finally {
+                synchronized (queue) { queued.remove(k); }
+            }
+        }
+    }
+
+    private byte[] load(int z, int x, int y) throws Exception {
+        File f = new File(dir, z + "_" + x + "_" + y + ".pbf");
+        if (f.exists() && f.length() > 0) {
+            return unzip(readAll(new FileInputStream(f)));
+        }
+        if (urlTemplate == null) {
+            JSONObject j = new JSONObject(Tls12.get(TILEJSON));
+            urlTemplate = j.getJSONArray("tiles").getString(0);
+        }
+        String u = urlTemplate.replace("{z}", String.valueOf(z)).replace("{x}", String.valueOf(x)).replace("{y}", String.valueOf(y));
+        HttpURLConnection con = Tls12.open(u);
+        con.setRequestProperty("User-Agent", "EvoXLauncher (github.com/michaelrate3084-oss/Launcher-Evo-X)");
+        con.setConnectTimeout(8000);
+        con.setReadTimeout(15000);
+        byte[] raw;
+        try {
+            if (con.getResponseCode() != 200) throw new Exception("HTTP " + con.getResponseCode());
+            raw = readAll(con.getInputStream());
+        } finally {
+            con.disconnect();
+        }
+        FileOutputStream fo = new FileOutputStream(f);
+        try { fo.write(raw); } finally { fo.close(); }
+        prune();
+        return unzip(raw);
+    }
+
+    private void prune() {
+        File[] fs = dir.listFiles();
+        if (fs == null || fs.length <= MAX_DISK) return;
+        java.util.Arrays.sort(fs, new java.util.Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                return Long.compare(a.lastModified(), b.lastModified());
+            }
+        });
+        for (int i = 0; i < fs.length - MAX_DISK; i++) fs[i].delete();
+    }
+
+    private static byte[] readAll(InputStream in) throws Exception {
+        try {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream(32768);
+            byte[] b = new byte[16384];
+            int r;
+            while ((r = in.read(b)) > 0) bo.write(b, 0, r);
+            return bo.toByteArray();
+        } finally {
+            in.close();
+        }
+    }
+
+    /** Los .pbf pueden venir comprimidos con gzip. */
+    private static byte[] unzip(byte[] b) throws Exception {
+        if (b.length > 2 && (b[0] & 0xFF) == 0x1F && (b[1] & 0xFF) == 0x8B) {
+            return readAll(new GZIPInputStream(new java.io.ByteArrayInputStream(b)));
+        }
+        return b;
+    }
+
+    // --------------------------------------------- Mapbox Vector Tile (protobuf)
+
+    private static final class Pb {
+        final byte[] b;
+        int p;
+        final int end;
+
+        Pb(byte[] b, int p, int end) { this.b = b; this.p = p; this.end = end; }
+
+        boolean more() { return p < end; }
+
+        long varint() {
+            long r = 0;
+            int s = 0;
+            while (true) {
+                int x = b[p++] & 0xFF;
+                r |= (long) (x & 0x7F) << s;
+                if (x < 0x80) return r;
+                s += 7;
+            }
+        }
+
+        void skip(int wire) {
+            switch (wire) {
+                case 0: varint(); break;
+                case 1: p += 8; break;
+                case 2: p += (int) varint(); break;
+                case 5: p += 4; break;
+                default: throw new IllegalStateException("wire " + wire);
+            }
+        }
+
+        Pb sub() {
+            int len = (int) varint();
+            Pb s = new Pb(b, p, p + len);
+            p += len;
+            return s;
+        }
+
+        String str() {
+            int len = (int) varint();
+            String s = new String(b, p, len, java.nio.charset.Charset.forName("UTF-8"));
+            p += len;
+            return s;
+        }
+    }
+
+    private static Tile parse(byte[] data) {
+        Tile t = new Tile();
+        Pb pb = new Pb(data, 0, data.length);
+        while (pb.more()) {
+            long tag = pb.varint();
+            if ((tag >> 3) == 3 && (tag & 7) == 2) {
+                parseLayer(pb.sub(), t);
+            } else {
+                pb.skip((int) (tag & 7));
+            }
+        }
+        return t;
+    }
+
+    private static void parseLayer(Pb pb, Tile t) {
+        String name = null;
+        List<String> keys = new ArrayList<>();
+        List<String> vals = new ArrayList<>();
+        List<Pb> feats = new ArrayList<>();
+        int extent = 4096;
+        while (pb.more()) {
+            long tag = pb.varint();
+            int f = (int) (tag >> 3), w = (int) (tag & 7);
+            if (f == 1 && w == 2) name = pb.str();
+            else if (f == 2 && w == 2) feats.add(pb.sub());
+            else if (f == 3 && w == 2) keys.add(pb.str());
+            else if (f == 4 && w == 2) vals.add(value(pb.sub()));
+            else if (f == 5 && w == 0) extent = (int) pb.varint();
+            else pb.skip(w);
+        }
+        if (name == null) return;
+        t.extent = extent;
+        int kind;
+        switch (name) {
+            case "water": kind = 0; break;
+            case "park": kind = 1; break;
+            case "landcover": kind = 2; break;   // solo bosque/pasto como parque
+            case "building": kind = 3; break;
+            case "transportation": kind = 4; break;
+            default: return;
+        }
+        int classKey = keys.indexOf("class");
+        for (Pb fe : feats) {
+            String cls = null;
+            Pb geom = null;
+            while (fe.more()) {
+                long tag = fe.varint();
+                int f = (int) (tag >> 3), w = (int) (tag & 7);
+                if (f == 2 && w == 2) {
+                    Pb tg = fe.sub();
+                    while (tg.more()) {
+                        int kk = (int) tg.varint();
+                        int vv = (int) tg.varint();
+                        if (kk == classKey && vv < vals.size()) cls = vals.get(vv);
+                    }
+                } else if (f == 4 && w == 2) {
+                    geom = fe.sub();
+                } else {
+                    fe.skip(w);
+                }
+            }
+            if (geom == null) continue;
+            Path target;
+            boolean close = true;
+            switch (kind) {
+                case 0: target = t.water; break;
+                case 1: target = t.park; break;
+                case 2:
+                    if (!"wood".equals(cls) && !"grass".equals(cls)) continue;
+                    target = t.park;
+                    break;
+                case 3: target = t.building; break;
+                default:
+                    close = false;
+                    target = t.roads[roadRank(cls)];
+                    if (target == null) continue;
+                    break;
+            }
+            geometry(geom, target, close);
+        }
+    }
+
+    private static int roadRank(String cls) {
+        if (cls == null) return 0;
+        switch (cls) {
+            case "motorway": return 4;
+            case "trunk": case "primary": return 3;
+            case "secondary": case "tertiary": return 2;
+            case "minor": return 1;
+            default: return 0;   // service, track, path…
+        }
+    }
+
+    private static String value(Pb pb) {
+        String s = "";
+        while (pb.more()) {
+            long tag = pb.varint();
+            if ((tag >> 3) == 1 && (tag & 7) == 2) s = pb.str();
+            else pb.skip((int) (tag & 7));
+        }
+        return s;
+    }
+
+    private static void geometry(Pb g, Path out, boolean polygon) {
+        int x = 0, y = 0;
+        while (g.more()) {
+            int ci = (int) g.varint();
+            int cmd = ci & 7, cnt = ci >> 3;
+            if (cmd == 7) {
+                if (polygon) out.close();
+                continue;
+            }
+            for (int i = 0; i < cnt; i++) {
+                int dx = (int) g.varint(), dy = (int) g.varint();
+                x += (dx >>> 1) ^ -(dx & 1);
+                y += (dy >>> 1) ^ -(dy & 1);
+                if (cmd == 1) out.moveTo(x, y);
+                else out.lineTo(x, y);
+            }
+        }
+    }
+}

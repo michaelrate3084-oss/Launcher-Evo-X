@@ -47,6 +47,11 @@ public final class Telemetry {
                 f = f2;
             }
             Telemetry.gpsKmh = f;
+            MapTiles.lat = location.getLatitude();
+            MapTiles.lon = location.getLongitude();
+            if (location.hasBearing() && f > 4.0f) {
+                MapTiles.bearing = location.getBearing();
+            }
             Telemetry.gpsAt = elapsedRealtime;
             if (Telemetry.lastT > 0) {
                 float f3 = (elapsedRealtime - Telemetry.lastT) / 1000.0f;

@@ -110,6 +110,13 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
         this.root.addView(this.car, new FrameLayout.LayoutParams(10, 10));
         this.root.addView(this.obd, new FrameLayout.LayoutParams(-1, -1));
         this.root.addView(this.drawer, new FrameLayout.LayoutParams(-1, -1));
+        MapTiles.get(this);
+        MapTiles.onUpdate = new Runnable() {
+            @Override
+            public void run() {
+                MainActivity.this.home.postInvalidate();
+            }
+        };
         this.intro = new IntroView(this);
         this.root.addView(this.intro, new FrameLayout.LayoutParams(-1, -1));
         setContentView(this.root);
