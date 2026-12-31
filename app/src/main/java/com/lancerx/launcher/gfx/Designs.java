@@ -373,7 +373,7 @@ public final class Designs {
     }
 
     /** Tarjeta con esquinas cortadas, relleno oscuro y filo rojo brillante en las puntas. */
-    private void card(Canvas canvas, float l, float t, float r, float b, float c) {
+    private void jcard(Canvas canvas, float l, float t, float r, float b, float c) {
         android.graphics.Path pa = cutPath(l, t, r, b, c);
         this.p.setStyle(Paint.Style.FILL);
         this.p.setShader(new LinearGradient(l, t, l, b, -15263461, -16053487, Shader.TileMode.CLAMP));
@@ -457,7 +457,7 @@ public final class Designs {
     private void evox(Canvas canvas, boolean nav) {
         // ---- Riel de apps (fijo a la izquierda)
         at(canvas, CarRenderer.EXT_T);
-        card(canvas, 14.0f, 14.0f, 106.0f, 706.0f, 22.0f);
+        jcard(canvas, 14.0f, 14.0f, 106.0f, 706.0f, 22.0f);
         time(canvas, 28.0f, 52.0f, 26.0f, -1, TF_C);
         txt(canvas, this.s.outTemp, 60.0f, 74.0f, 13.0f, MUTED, TF, Paint.Align.CENTER);
         addHit(HomeRenderer.HIT_STATUS, 18.0f, 30.0f, 102.0f, 80.0f);
@@ -526,7 +526,7 @@ public final class Designs {
         // Columna derecha: reproductor y mini mapa (se recorre con el ancho extra completo)
         float L = 751.0f + this.e;
         float R = 1266.0f + (2.0f * this.e);
-        card(canvas, L, 76.0f, R, 540.0f, 22.0f);
+        jcard(canvas, L, 76.0f, R, 540.0f, 22.0f);
         addHit(113, L, 76.0f, R, 420.0f);
         artBox(canvas, L + 24.0f, 100.0f, 158.0f, 8.0f);
         float tx = L + 202.0f;
@@ -671,7 +671,7 @@ public final class Designs {
         }
         addHit(121, 860.0f, 466.0f, 1260.0f, 576.0f);
         // Reproductor compacto
-        card(canvas, 854.0f, 596.0f, 1266.0f, 706.0f, 20.0f);
+        jcard(canvas, 854.0f, 596.0f, 1266.0f, 706.0f, 20.0f);
         addHit(113, 854.0f, 596.0f, 1110.0f, 706.0f);
         artBox(canvas, 872.0f, 613.0f, 76.0f, 6.0f);
         txtFit(canvas, titleOf(), 962.0f, 646.0f, 150.0f, 20.0f, 13.0f, -1, TF_CI, Paint.Align.LEFT);
