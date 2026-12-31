@@ -111,6 +111,7 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
         this.root.addView(this.obd, new FrameLayout.LayoutParams(-1, -1));
         this.root.addView(this.drawer, new FrameLayout.LayoutParams(-1, -1));
         MapTiles.get(this);
+        MapRoute.init(this);
         MapTiles.onUpdate = new Runnable() {
             @Override
             public void run() {
@@ -772,6 +773,21 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
                     openLauncherSettings();
                     break;
                 }
+            case 150:
+                if (!z) {
+                    startActivity(new Intent(this, MapSearchActivity.class));
+                } else {
+                    launchPackage(NavInfo.preferred(this), "el mapa");
+                }
+                break;
+            case 151:
+                MapRoute.clear();
+                this.home.invalidate();
+                break;
+            case 152:
+                Prefs.put(Prefs.NAV_VOICE, !Prefs.getb(Prefs.NAV_VOICE, true));
+                this.home.invalidate();
+                break;
             case HomeRenderer.HIT_NAV_OPEN /* 140 */:
                 if (!z) {
                     launchPackage(NavInfo.preferred(this), "el mapa");

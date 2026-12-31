@@ -20,7 +20,7 @@ public final class Designs {
     private UiState s;
     public static final String[] NAMES = {"Clásico", "Hero", "CarPlay", "Instrumentos", "Columna", "Cristal neón", "HUD", "Deportivo", "Claro", "Cinematográfico", "Tacómetro rojo"};
     public static final int COUNT = NAMES.length;
-    private static final float[][] ANCHOR = {new float[]{CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T}, new float[]{640.0f, 548.0f, 1020.0f, 1.0f}, new float[]{600.0f, 640.0f, 300.0f, 1.0f}, new float[]{640.0f, 474.0f, 520.0f, 1.0f}, new float[]{860.0f, 468.0f, 860.0f, 1.0f}, new float[]{640.0f, 560.0f, 980.0f, 1.0f}, new float[]{640.0f, 484.0f, 780.0f, 1.0f}, new float[]{850.0f, 522.0f, 840.0f, 1.5f}, new float[]{470.0f, 540.0f, 820.0f, 1.0f}, new float[]{640.0f, 536.0f, 1000.0f, 1.0f}, new float[]{1075.0f, 392.0f, 430.0f, 2.0f}};
+    private static final float[][] ANCHOR = {new float[]{CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T, CarRenderer.EXT_T}, new float[]{640.0f, 548.0f, 1020.0f, 1.0f}, new float[]{1062.0f, 196.0f, 360.0f, 2.0f}, new float[]{640.0f, 474.0f, 520.0f, 1.0f}, new float[]{860.0f, 468.0f, 860.0f, 1.0f}, new float[]{640.0f, 560.0f, 980.0f, 1.0f}, new float[]{640.0f, 484.0f, 780.0f, 1.0f}, new float[]{850.0f, 522.0f, 840.0f, 1.5f}, new float[]{470.0f, 540.0f, 820.0f, 1.0f}, new float[]{640.0f, 536.0f, 1000.0f, 1.0f}, new float[]{1075.0f, 392.0f, 430.0f, 2.0f}};
     private static final Typeface TF = Typeface.create("sans-serif", 0);
     private static final Typeface TF_L = Typeface.create("sans-serif-light", 0);
     private static final Typeface TF_M = Typeface.create("sans-serif-medium", 0);
@@ -432,25 +432,25 @@ public final class Designs {
         return (this.s.mTitle == null || this.s.mTitle.length() == 0) ? "Sin reproducción" : this.s.mTitle;
     }
 
+    /** Tema CarPlay: riel de apps, mapa con navegación al centro, auto y música a la derecha. */
     private void carplay(Canvas canvas) {
+        // ---- Riel izquierdo
         at(canvas, CarRenderer.EXT_T);
         box(canvas, 16.0f, 16.0f, 120.0f, 704.0f, 28.0f, 1845493760, 419430399, 1.2f);
         time(canvas, 36.0f, 66.0f, 22.0f, -1, TF_B);
         txt(canvas, this.s.outTemp, 68.0f, 88.0f, 14.0f, -5590330, TF, Paint.Align.CENTER);
         addHit(HomeRenderer.HIT_STATUS, 20.0f, 70.0f, 116.0f, 96.0f);
-        int[] iArr = {0, 1, 3, 2, 5};
-        int i = 0;
-        while (true) {
-            int i2 = i;
-            if (i2 >= iArr.length) {
-                break;
-            }
-            dockIcon(canvas, iArr[i2], 68.0f, (i2 * 100) + 150, 66.0f);
-            i = i2 + 1;
+        int[] slots = {0, 1, 3, 2, 5};
+        for (int i = 0; i < slots.length; i++) {
+            dockIcon(canvas, slots[i], 68.0f, (i * 100) + 150, 66.0f);
         }
-        // Panel grande: mapa (vector, OpenFreeMap) con el auto y la velocidad en la franja de abajo.
-        float mR = 760.0f + (2.0f * this.e);
-        this.r.set(140.0f, 16.0f, mR, 704.0f);
+
+        // ---- Mapa
+        float mL = 140.0f;
+        float mR = 840.0f + (2.0f * this.e);
+        float mT = 16.0f;
+        float mB = 704.0f;
+        this.r.set(mL, mT, mR, mB);
         com.lancerx.launcher.MapTiles map = com.lancerx.launcher.MapTiles.peek();
         if (map != null) {
             canvas.save();
@@ -458,54 +458,143 @@ public final class Designs {
             clip.addRoundRect(this.r, 34.0f, 34.0f, android.graphics.Path.Direction.CW);
             canvas.clipPath(clip);
             float zoom = 16.6f - Math.min(2.2f, Math.max(0.0f, this.s.speed) / 45.0f);
-            RectF mapBox = new RectF(140.0f, 16.0f, mR, 560.0f);
-            map.draw(canvas, mapBox, zoom, 256.0f);
-            // Degradado hacia la franja inferior
-            this.p.setStyle(Paint.Style.FILL);
-            this.p.setShader(new LinearGradient(0, 440.0f, 0, 600.0f, 0, -854638571, Shader.TileMode.CLAMP));
-            canvas.drawRect(140.0f, 440.0f, mR, 704.0f, this.p);
-            this.p.setShader(null);
+            map.draw(canvas, new RectF(mL, mT + 40.0f, mR, mB), zoom, 256.0f);
             canvas.restore();
+            this.p.setShader(null);
             this.p.setStyle(Paint.Style.STROKE);
             this.p.setStrokeWidth(1.2f);
             this.p.setColor(419430399);
             canvas.drawRoundRect(this.r, 34.0f, 34.0f, this.p);
             this.p.setStyle(Paint.Style.FILL);
         } else {
-            glass(canvas, 140.0f, 16.0f, mR, 704.0f, 34.0f);
+            glass(canvas, mL, mT, mR, mB, 34.0f);
         }
-        addHit(HomeRenderer.HIT_NAV_OPEN, 140.0f, 90.0f, mR, 540.0f);
-        // Datos del auto en una barra translúcida arriba del mapa
-        box(canvas, 160.0f, 32.0f, mR - 20.0f, 84.0f, 18.0f, -1307964134, 419430399, 1.0f);
-        String[] strArr = {"Consumo", "Viaje", "Motor", "Batería"};
-        float colW = ((mR - 20.0f) - 160.0f) / 4.0f;
-        for (int i3 = 0; i3 < 4; i3++) {
-            float fx = 178.0f + (i3 * colW);
-            txt(canvas, strArr[i3], fx, 52.0f, 11.0f, -6905666, TF, Paint.Align.LEFT);
-            txtFit(canvas, this.s.statVal[i3] + " " + this.s.statUnit[i3], fx, 74.0f, colW - 14.0f, 16.0f, 11.0f, -986118, TF_M, Paint.Align.LEFT);
+        addHit(150, mL, mT, mR, mB);
+
+        com.lancerx.launcher.MapRoute.Route rt = com.lancerx.launcher.MapRoute.route;
+        if (rt != null) {
+            // Tarjeta de la siguiente maniobra
+            com.lancerx.launcher.MapRoute.Step nx = com.lancerx.launcher.MapRoute.next;
+            box(canvas, mL + 18.0f, mT + 18.0f, mL + 430.0f, mT + 138.0f, 22.0f, -870375377, 0, 0.0f);
+            drawTurn(canvas, mL + 74.0f, mT + 78.0f, 38.0f, nx == null ? "straight" : nx.icon);
+            txt(canvas, com.lancerx.launcher.MapRoute.fmtDist(com.lancerx.launcher.MapRoute.nextM), mL + 128.0f, mT + 72.0f, 34.0f, -1, TF_B, Paint.Align.LEFT);
+            txtFit(canvas, nx == null ? "Sigue la ruta" : nx.text, mL + 128.0f, mT + 108.0f, 290.0f, 18.0f, 12.0f, -2236963, TF_M, Paint.Align.LEFT);
+            // Barra inferior: llegada, restante, destino, voz y cancelar
+            float bT = mB - 92.0f;
+            box(canvas, mL + 18.0f, bT, mR - 18.0f, mB - 18.0f, 22.0f, -870375377, 0, 0.0f);
+            txt(canvas, com.lancerx.launcher.MapRoute.eta(), mL + 120.0f, bT + 42.0f, 28.0f, -12530134, TF_B, Paint.Align.LEFT);
+            txt(canvas, "llegada", mL + 120.0f, bT + 62.0f, 12.0f, -6905666, TF, Paint.Align.LEFT);
+            String rem = com.lancerx.launcher.MapRoute.fmtTime(com.lancerx.launcher.MapRoute.remainS) + " · " + com.lancerx.launcher.MapRoute.fmtDist(com.lancerx.launcher.MapRoute.remainM);
+            txt(canvas, rem, mL + 228.0f, bT + 42.0f, 20.0f, -1, TF_M, Paint.Align.LEFT);
+            txtFit(canvas, rt.destName, mL + 228.0f, bT + 62.0f, (mR - 150.0f) - (mL + 228.0f), 13.0f, 10.0f, -6905666, TF, Paint.Align.LEFT);
+            boolean voice = com.lancerx.launcher.Prefs.getb(com.lancerx.launcher.Prefs.NAV_VOICE, true);
+            box(canvas, mR - 146.0f, bT + 14.0f, mR - 96.0f, bT + 60.0f, 23.0f, voice ? -13740593 : 872415231, 0, 0.0f);
+            txt(canvas, voice ? "🔊" : "🔇", mR - 121.0f, bT + 45.0f, 20.0f, -1, TF, Paint.Align.CENTER);
+            addHit(152, mR - 150.0f, bT + 6.0f, mR - 92.0f, bT + 68.0f);
+            box(canvas, mR - 84.0f, bT + 14.0f, mR - 34.0f, bT + 60.0f, 23.0f, -1755078, 0, 0.0f);
+            txt(canvas, "✕", mR - 59.0f, bT + 45.0f, 22.0f, -1, TF_B, Paint.Align.CENTER);
+            addHit(151, mR - 88.0f, bT + 6.0f, mR - 26.0f, bT + 68.0f);
+            speedBubble(canvas, mL + 64.0f, bT + 37.0f, 38.0f);
+        } else {
+            // Buscador
+            box(canvas, mL + 18.0f, mT + 18.0f, mL + 420.0f, mT + 78.0f, 30.0f, -870375377, 520093695, 1.0f);
+            this.p.setStyle(Paint.Style.STROKE);
+            this.p.setStrokeWidth(3.0f);
+            this.p.setColor(-1);
+            canvas.drawCircle(mL + 52.0f, mT + 45.0f, 10.0f, this.p);
+            canvas.drawLine(mL + 59.0f, mT + 52.0f, mL + 67.0f, mT + 60.0f, this.p);
+            this.p.setStyle(Paint.Style.FILL);
+            String msg = com.lancerx.launcher.MapRoute.computing ? "Calculando ruta…" : (com.lancerx.launcher.MapRoute.error.length() > 0 ? com.lancerx.launcher.MapRoute.error : "¿A dónde vamos?");
+            txtFit(canvas, msg, mL + 82.0f, mT + 55.0f, 320.0f, 20.0f, 12.0f, -1, TF_M, Paint.Align.LEFT);
+            addHit(150, mL + 18.0f, mT + 18.0f, mL + 420.0f, mT + 78.0f);
+            speedBubble(canvas, mL + 70.0f, mB - 70.0f, 46.0f);
+            addHit(122, mL + 20.0f, mB - 120.0f, mL + 120.0f, mB - 20.0f);
         }
-        addHit(121, 160.0f, 32.0f, mR - 20.0f, 84.0f);
-        speedText(canvas, 172.0f, 664.0f, 60.0f, -1, TF_BI, Paint.Align.LEFT);
-        txt(canvas, this.s.speedUnit, 172.0f + tw(String.valueOf(Math.round(this.s.speed)), 60.0f, TF_BI) + 10.0f, 664.0f, 17.0f, -6247736, TF, Paint.Align.LEFT);
-        txt(canvas, this.s.navActive ? this.s.navTitle : "Toca el mapa para navegar", 174.0f, 690.0f, 13.0f, -6905666, TF, Paint.Align.LEFT);
-        addHit(122, 160.0f, 600.0f, 380.0f, 700.0f);
+
+        // ---- Columna derecha (se recorre con el ancho extra)
         at(canvas, 2.0f);
-        glass(canvas, 780.0f, 16.0f, 1264.0f, 250.0f, 34.0f);
-        addHit(120, 780.0f, 16.0f, 1264.0f, 140.0f);
-        Icons.weather(canvas, this.p, 850.0f, 92.0f, 62.0f, this.s.wIcon, -15066054);
-        txt(canvas, this.s.wTemp, 910.0f, 108.0f, 46.0f, -1, TF_B, Paint.Align.LEFT);
-        txtFit(canvas, this.s.wDesc + " · " + this.s.wCity, 912.0f, 134.0f, 330.0f, 16.0f, 12.0f, -5589811, TF, Paint.Align.LEFT);
-        line(canvas, 810.0f, 160.0f, 1234.0f, 160.0f, 620756991, 1.2f);
-        txt(canvas, "Ruta", 810.0f, 190.0f, 13.0f, -6905666, TF, Paint.Align.LEFT);
-        txtFit(canvas, this.s.navActive ? this.s.navTitle : "Sin ruta activa", 810.0f, 224.0f, 420.0f, 22.0f, 14.0f, -986118, TF_M, Paint.Align.LEFT);
-        addHit(HomeRenderer.HIT_NAV_OPEN, 780.0f, 160.0f, 1264.0f, 250.0f);
-        glass(canvas, 780.0f, 268.0f, 1264.0f, 704.0f, 34.0f);
-        addHit(113, 780.0f, 268.0f, 1264.0f, 704.0f);
-        artBox(canvas, 818.0f, 304.0f, 220.0f, 24.0f);
-        txtFit(canvas, titleOf(), 1064.0f, 352.0f, 180.0f, 30.0f, 18.0f, -1, TF_B, Paint.Align.LEFT);
-        txtFit(canvas, this.s.mArtist, 1064.0f, 388.0f, 180.0f, 19.0f, 13.0f, -5589811, TF, Paint.Align.LEFT);
-        controls(canvas, 1090.0f, 470.0f, 60.0f, 18.0f, -1);
-        txt(canvas, this.s.mSrcKind == 1 ? "Spotify" : "", 1064.0f, 560.0f, 14.0f, -6905666, TF, Paint.Align.LEFT);
+        // Tarjeta del auto (el Evo lo dibuja su vista, anclado al centro de esta tarjeta)
+        glass(canvas, 860.0f, 16.0f, 1264.0f, 336.0f, 30.0f);
+        txt(canvas, "Lancer Evolution X", 884.0f, 54.0f, 17.0f, -1, TF_B, Paint.Align.LEFT);
+        Icons.weather(canvas, this.p, 1176.0f, 46.0f, 30.0f, this.s.wIcon, -15066054);
+        txt(canvas, this.s.wTemp, 1240.0f, 54.0f, 17.0f, -1, TF_M, Paint.Align.RIGHT);
+        addHit(HomeRenderer.HIT_WEATHER, 1150.0f, 20.0f, 1264.0f, 76.0f);
+        String[] lbl = {"Consumo", "Motor", "Batería"};
+        int[] idx = {0, 2, 3};
+        for (int i2 = 0; i2 < 3; i2++) {
+            float fx = 884.0f + (i2 * 126.0f);
+            txt(canvas, lbl[i2], fx, 292.0f, 12.0f, -6905666, TF, Paint.Align.LEFT);
+            txtFit(canvas, this.s.statVal[idx[i2]] + " " + this.s.statUnit[idx[i2]], fx, 318.0f, 118.0f, 17.0f, 11.0f, -986118, TF_M, Paint.Align.LEFT);
+        }
+        addHit(121, 860.0f, 270.0f, 1264.0f, 336.0f);
+        // Música
+        glass(canvas, 860.0f, 352.0f, 1264.0f, 704.0f, 30.0f);
+        addHit(113, 860.0f, 352.0f, 1264.0f, 600.0f);
+        artBox(canvas, 884.0f, 376.0f, 150.0f, 20.0f);
+        txtFit(canvas, titleOf(), 1052.0f, 420.0f, 196.0f, 24.0f, 15.0f, -1, TF_B, Paint.Align.LEFT);
+        txtFit(canvas, this.s.mArtist, 1052.0f, 452.0f, 196.0f, 17.0f, 12.0f, -5589811, TF, Paint.Align.LEFT);
+        txt(canvas, this.s.mSrcKind == 1 ? "Spotify" : "", 1052.0f, 500.0f, 13.0f, -6905666, TF, Paint.Align.LEFT);
+        controls(canvas, 1062.0f, 630.0f, 64.0f, 18.0f, -1);
+    }
+
+    private void speedBubble(Canvas canvas, float x, float y, float rad) {
+        this.p.setShader(null);
+        this.p.setStyle(Paint.Style.FILL);
+        this.p.setColor(-870375377);
+        canvas.drawCircle(x, y, rad, this.p);
+        this.p.setStyle(Paint.Style.STROKE);
+        this.p.setStrokeWidth(2.0f);
+        this.p.setColor(520093695);
+        canvas.drawCircle(x, y, rad, this.p);
+        this.p.setStyle(Paint.Style.FILL);
+        txt(canvas, String.valueOf(Math.round(this.s.speed)), x, y + (rad * 0.22f), rad * 0.72f, -1, TF_B, Paint.Align.CENTER);
+        txt(canvas, this.s.speedUnit, x, y + (rad * 0.62f), rad * 0.28f, -6905666, TF, Paint.Align.CENTER);
+    }
+
+    /** Flecha de maniobra. */
+    private void drawTurn(Canvas canvas, float x, float y, float sz, String icon) {
+        float ang;
+        if (icon.contains("uturn")) ang = 180.0f;
+        else if (icon.contains("sharp left")) ang = -135.0f;
+        else if (icon.contains("sharp right")) ang = 135.0f;
+        else if (icon.contains("slight left")) ang = -40.0f;
+        else if (icon.contains("slight right")) ang = 40.0f;
+        else if (icon.contains("left")) ang = -90.0f;
+        else if (icon.contains("right")) ang = 90.0f;
+        else ang = 0.0f;
+        this.p.setShader(null);
+        if ("arrive".equals(icon)) {
+            this.p.setStyle(Paint.Style.FILL);
+            this.p.setColor(-1755078);
+            canvas.drawCircle(x, y, sz * 0.6f, this.p);
+            this.p.setColor(-1);
+            canvas.drawCircle(x, y, sz * 0.22f, this.p);
+            return;
+        }
+        this.p.setStyle(Paint.Style.STROKE);
+        this.p.setStrokeCap(Paint.Cap.ROUND);
+        this.p.setStrokeJoin(Paint.Join.ROUND);
+        this.p.setStrokeWidth(sz * 0.2f);
+        this.p.setColor(-1);
+        android.graphics.Path ar = new android.graphics.Path();
+        ar.moveTo(x, y + sz * 0.8f);
+        ar.lineTo(x, y);
+        float rad = (float) Math.toRadians(ang - 90.0f);
+        float ex = x + (float) Math.cos(rad) * sz * 0.7f;
+        float ey = y + (float) Math.sin(rad) * sz * 0.7f;
+        ar.lineTo(ex, ey);
+        canvas.drawPath(ar, this.p);
+        // Punta
+        this.p.setStyle(Paint.Style.FILL);
+        android.graphics.Path tip = new android.graphics.Path();
+        float hx = (float) Math.cos(rad), hy = (float) Math.sin(rad);
+        float hs = sz * 0.36f;
+        tip.moveTo(ex + hx * hs * 0.9f, ey + hy * hs * 0.9f);
+        tip.lineTo(ex - hy * hs * 0.7f, ey + hx * hs * 0.7f);
+        tip.lineTo(ex + hy * hs * 0.7f, ey - hx * hs * 0.7f);
+        tip.close();
+        canvas.drawPath(tip, this.p);
+        this.p.setStrokeCap(Paint.Cap.BUTT);
     }
 
     /** Tema "Tacómetro rojo": cluster deportivo con dial rojo, datos OBD, auto grande y franja de fibra. */

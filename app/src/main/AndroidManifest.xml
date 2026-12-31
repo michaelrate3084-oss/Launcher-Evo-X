@@ -84,6 +84,11 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/split_service"/>
         </service>
+        <activity
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:name="com.lancerx.launcher.MapSearchActivity"
+            android:windowSoftInputMode="stateVisible|adjustResize"
+            android:exported="false"/>
         <provider
             android:name="com.lancerx.launcher.ApkProvider"
             android:authorities="com.lancerx.launcher.apk"

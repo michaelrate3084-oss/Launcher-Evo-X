@@ -170,6 +170,7 @@ public final class MapTiles {
                 }
             }
         }
+        drawRoute(c, ax, ay, wx, wy, n, scale, tilePx);
         c.restore();
 
         // Flecha del auto
@@ -201,6 +202,46 @@ public final class MapTiles {
             text.setTextAlign(Paint.Align.RIGHT);
         }
         if (missing) kick();
+    }
+
+    private final Paint routePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path routePath = new Path();
+
+    private float sx(double lon, double n, double wx, float ax, float scale) {
+        return ax + (float) (((lon + 180.0) / 360.0 * n - wx) * scale);
+    }
+
+    private float sy(double lat, double n, double wy, float ay, float scale) {
+        double rl = Math.toRadians(lat);
+        return ay + (float) (((1 - Math.log(Math.tan(rl) + 1 / Math.cos(rl)) / Math.PI) / 2 * n - wy) * scale);
+    }
+
+    /** Ruta restante (azul con borde) y bandera de destino; se dibuja girada junto con el mapa. */
+    private void drawRoute(Canvas c, float ax, float ay, double wx, double wy, double n, float scale, float tilePx) {
+        MapRoute.Route r = MapRoute.route;
+        if (r == null) return;
+        routePath.reset();
+        int from = Math.max(0, MapRoute.progressIdx);
+        routePath.moveTo(ax, ay);
+        for (int i = from; i < r.lat.length; i++) {
+            routePath.lineTo(sx(r.lon[i], n, wx, ax, scale), sy(r.lat[i], n, wy, ay, scale));
+        }
+        routePaint.setStyle(Paint.Style.STROKE);
+        routePaint.setStrokeCap(Paint.Cap.ROUND);
+        routePaint.setStrokeJoin(Paint.Join.ROUND);
+        routePaint.setStrokeWidth(tilePx * 0.055f);
+        routePaint.setColor(0xFF12305E);
+        c.drawPath(routePath, routePaint);
+        routePaint.setStrokeWidth(tilePx * 0.036f);
+        routePaint.setColor(0xFF3D8BFF);
+        c.drawPath(routePath, routePaint);
+        // Destino
+        float dx = sx(r.destLon, n, wx, ax, scale), dy = sy(r.destLat, n, wy, ay, scale);
+        routePaint.setStyle(Paint.Style.FILL);
+        routePaint.setColor(0xFFE5393B);
+        c.drawCircle(dx, dy, tilePx * 0.045f, routePaint);
+        routePaint.setColor(Color.WHITE);
+        c.drawCircle(dx, dy, tilePx * 0.018f, routePaint);
     }
 
     // ------------------------------------------------------------- mosaicos
