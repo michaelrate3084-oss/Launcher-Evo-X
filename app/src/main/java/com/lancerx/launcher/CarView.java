@@ -588,7 +588,7 @@ public final class CarView extends View {
         if (currentTimeMillis - this.neonRead > 400) {
             this.neonRead = currentTimeMillis;
             this.neonOn = Prefs.getb(Prefs.NEON_ON, true);
-            this.car.platform = this.forcePlatform || Prefs.geti(Prefs.DESIGN, 0) == 0;
+            this.car.platform = this.forcePlatform || Prefs.geti(Prefs.DESIGN, 1) == 0;
             this.neonMode = Prefs.geti(Prefs.NEON_MODE, 0);
             this.neonBase = Prefs.geti(Prefs.NEON_COLOR, 1986815);
             this.neonSpeed = Math.max(1.0f, Prefs.getf(Prefs.NEON_SPEED, 3.5f));
@@ -730,7 +730,7 @@ public final class CarView extends View {
         int iVar = Prefs.geti(Prefs.ROT_MODE, 0);
         switch (motionEvent.getActionMasked()) {
             case ObdUi.TAB_PANEL /* 0 */:
-                if (!this.forcePlatform && Prefs.geti(Prefs.DESIGN, 0) > 0) {
+                if (!this.forcePlatform && Prefs.geti(Prefs.DESIGN, 1) > 0) {
                     float x = motionEvent.getX();
                     float y = motionEvent.getY();
                     if (x < this.ox + (53.2f * this.unit) || x > this.ox + (706.8f * this.unit) || y < this.oy + (40.0f * this.unit) || y > this.oy + (291.0f * this.unit)) {

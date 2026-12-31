@@ -114,6 +114,16 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
         this.root.addView(this.drawer, new FrameLayout.LayoutParams(-1, -1));
         MapTiles.get(this);
         MapRoute.init(this);
+        if (Designs.bg == null) {
+            try {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
+                java.io.InputStream in = getAssets().open("bg_jdm.webp");
+                Designs.bg = android.graphics.BitmapFactory.decodeStream(in, null, o);
+                in.close();
+            } catch (Throwable ignored) {
+            }
+        }
         MapTiles.onUpdate = new Runnable() {
             @Override
             public void run() {
@@ -324,6 +334,7 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
         // RPM para el tacómetro: demo, o el último dato OBD si es reciente (menos de 3 s).
         long rpmAge = android.os.SystemClock.elapsedRealtime() - ObdData.at[12];
         uiState.rpm = bVar ? 3400.0f : ((ObdData.at[12] > 0 && rpmAge < 3000) ? ObdData.v[12] : Float.NaN);
+        uiState.obdLive = bVar || ObdData.connected;
         uiState.fuel = bVar ? 62.0f : obdFresh(47);
         uiState.coolant = bVar ? 88.0f : obdFresh(5);
         uiState.intake = bVar ? 31.0f : obdFresh(15);
@@ -553,7 +564,8 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
     }
 
     private void applyDesign() {
-        int max = Math.max(0, Math.min(Designs.COUNT - 1, Prefs.geti(Prefs.DESIGN, 0)));
+        // Tema único EvoX: 1 = Multimedia, 2 = Navegación
+        int max = Prefs.geti(Prefs.DESIGN, 1) == 2 ? 2 : 1;
         if (this.driveOn) {
             hideDrive();
         }
@@ -781,6 +793,11 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
                 } else {
                     launchPackage(NavInfo.preferred(this), "el mapa");
                 }
+                break;
+            case 160:
+            case 161:
+                Prefs.put(Prefs.DESIGN, i == 161 ? 2 : 1);
+                applyDesign();
                 break;
             case 153:
                 if (!z) {

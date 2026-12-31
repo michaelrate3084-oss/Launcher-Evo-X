@@ -86,7 +86,13 @@ public final class MapTiles {
         final Path park = new Path();
         final Path building = new Path();
         final Path[] roads = {new Path(), new Path(), new Path(), new Path(), new Path()};
+        // Nombres de calles: posición (coordenadas del mosaico), ángulo en grados y texto
+        final List<float[]> labelPos = new ArrayList<>();
+        final List<String> labelText = new ArrayList<>();
     }
+
+    private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private MapTiles(Context c) {
         dir = new File(c.getCacheDir(), "map");
@@ -198,6 +204,45 @@ public final class MapTiles {
         if (!Double.isNaN(la)) {
             carX = sx(lo, n, wx, ax, scale);
             carY = sy(la, n, wy, ay, scale);
+        }
+        if (zoom >= 14.5f) {
+            label.setTextAlign(Paint.Align.CENTER);
+            label.setColor(0xFFD7DBE3);
+            label.setTextSize(tilePx * 0.047f);
+            halo.setTextAlign(Paint.Align.CENTER);
+            halo.setStyle(Paint.Style.STROKE);
+            halo.setStrokeWidth(tilePx * 0.014f);
+            halo.setColor(0xE6111317);
+            halo.setTextSize(label.getTextSize());
+            for (int ty = ty0; ty <= ty1; ty++) {
+                for (int tx = tx0; tx <= tx1; tx++) {
+                    if (ty < 0 || ty >= n) continue;
+                    int x = (int) (((tx % (int) n) + n) % n);
+                    Tile t = mem.get(key(z, x, ty));
+                    if (t == null) continue;
+                    float sxp = ax + (float) ((tx - wx) * scale);
+                    float syp = ay + (float) ((ty - wy) * scale);
+                    float k = scale / t.extent;
+                    for (int i = 0; i < t.labelText.size(); i++) {
+                        float[] lp = t.labelPos.get(i);
+                        String nm = t.labelText.get(i);
+                        float lenPx = lp[3] * k;
+                        if (lenPx < label.measureText(nm) * 0.9f) continue;   // no cabe en el tramo
+                        float lx = sxp + lp[0] * k, ly = syp + lp[1] * k;
+                        // Mantener el texto derecho respecto a la pantalla
+                        float a = lp[2] - rot;
+                        while (a > 90f) a -= 180f;
+                        while (a < -90f) a += 180f;
+                        c.save();
+                        c.translate(lx, ly);
+                        c.rotate(a + rot);
+                        float base = label.getTextSize() * 0.35f;
+                        c.drawText(nm, 0, base, halo);
+                        c.drawText(nm, 0, base, label);
+                        c.restore();
+                    }
+                }
+            }
         }
         drawRoute(c, carX, carY, wx, wy, n, scale, tilePx, ax, ay);
         c.restore();
@@ -487,11 +532,15 @@ public final class MapTiles {
             case "landcover": kind = 2; break;   // solo bosque/pasto como parque
             case "building": kind = 3; break;
             case "transportation": kind = 4; break;
+            case "transportation_name": kind = 5; break;
             default: return;
         }
         int classKey = keys.indexOf("class");
+        int nameKey = keys.indexOf("name:es") >= 0 ? keys.indexOf("name:es") : keys.indexOf("name");
+        int nameKey2 = keys.indexOf("name");
         for (Pb fe : feats) {
             String cls = null;
+            String nm = null, nm2 = null;
             Pb geom = null;
             while (fe.more()) {
                 long tag = fe.varint();
@@ -502,6 +551,8 @@ public final class MapTiles {
                         int kk = (int) tg.varint();
                         int vv = (int) tg.varint();
                         if (kk == classKey && vv < vals.size()) cls = vals.get(vv);
+                        if (kk == nameKey && vv < vals.size()) nm = vals.get(vv);
+                        if (kk == nameKey2 && vv < vals.size()) nm2 = vals.get(vv);
                     }
                 } else if (f == 4 && w == 2) {
                     geom = fe.sub();
@@ -510,6 +561,17 @@ public final class MapTiles {
                 }
             }
             if (geom == null) continue;
+            if (kind == 5) {
+                String n = nm != null && nm.length() > 0 ? nm : nm2;
+                if (n != null && n.length() > 0 && t.labelText.size() < 40 && !t.labelText.contains(n)) {
+                    float[] lp = labelSpot(geom);
+                    if (lp != null) {
+                        t.labelPos.add(lp);
+                        t.labelText.add(n);
+                    }
+                }
+                continue;
+            }
             Path target;
             boolean close = true;
             switch (kind) {
@@ -549,6 +611,35 @@ public final class MapTiles {
             else pb.skip((int) (tag & 7));
         }
         return s;
+    }
+
+    /** Punto medio y ángulo del tramo más largo de una línea (donde cabe mejor el nombre). */
+    private static float[] labelSpot(Pb g) {
+        int x = 0, y = 0, px = 0, py = 0;
+        boolean has = false;
+        float best = 0;
+        float[] out = null;
+        while (g.more()) {
+            int ci = (int) g.varint();
+            int cmd = ci & 7, cnt = ci >> 3;
+            if (cmd == 7) continue;
+            for (int i = 0; i < cnt; i++) {
+                int dx = (int) g.varint(), dy = (int) g.varint();
+                x += (dx >>> 1) ^ -(dx & 1);
+                y += (dy >>> 1) ^ -(dy & 1);
+                if (cmd == 2 && has) {
+                    float len = (float) Math.hypot(x - px, y - py);
+                    if (len > best) {
+                        best = len;
+                        out = new float[]{(x + px) / 2f, (y + py) / 2f, (float) Math.toDegrees(Math.atan2(y - py, x - px)), len};
+                    }
+                }
+                px = x;
+                py = y;
+                has = true;
+            }
+        }
+        return out;
     }
 
     private static void geometry(Pb g, Path out, boolean polygon) {

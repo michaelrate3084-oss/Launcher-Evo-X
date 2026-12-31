@@ -562,18 +562,15 @@ public class SettingsActivity extends Activity {
     }
 
     private void buildDesign() {
-        LinearLayout section = section("Diseño de la pantalla principal");
-        sub(section, "Elige cómo se ve tu pantalla de inicio. El auto, su color y el neón se adaptan a todos.");
-        String[] strArr = new String[Designs.COUNT];
-        for (int i = 0; i < strArr.length; i++) {
-            strArr[i] = (i + 1) + ".  " + Designs.NAMES[i];
-        }
-        spinner(section, "Diseño", strArr, Math.max(0, Math.min(Designs.COUNT - 1, Prefs.geti(Prefs.DESIGN, 0))), new SpinDone() { // from class: com.lancerx.launcher.SettingsActivity.11
+        LinearLayout section = section("Pantalla principal");
+        sub(section, "Un solo tema con dos modos. También puedes cambiarlo arriba a la derecha de la pantalla de inicio.");
+        String[] strArr = {"Multimedia (auto y reproductor grandes)", "Navegación (mapa grande)"};
+        spinner(section, "Modo", strArr, Prefs.geti(Prefs.DESIGN, 1) == 2 ? 1 : 0, new SpinDone() { // from class: com.lancerx.launcher.SettingsActivity.11
             @Override // com.lancerx.launcher.SettingsActivity.SpinDone
             public void onPick(int i2) {
-                Prefs.put(Prefs.DESIGN, i2);
+                Prefs.put(Prefs.DESIGN, i2 + 1);
                 SettingsActivity.this.preview.setAnimating(true);
-                SettingsActivity.this.toast("Diseño: " + Designs.NAMES[i2]);
+                SettingsActivity.this.toast("Modo: " + Designs.NAMES[i2 + 1]);
             }
         });
     }

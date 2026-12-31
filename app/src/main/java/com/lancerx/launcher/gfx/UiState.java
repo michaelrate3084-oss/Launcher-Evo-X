@@ -17,6 +17,7 @@ public final class UiState {
     /** RPM del motor (OBD); NaN si no hay dato reciente. */
     public float rpm = Float.NaN;
     /** Datos OBD para el tema "Tacómetro rojo" (NaN = sin dato). */
+    public boolean obdLive;
     public float fuel = Float.NaN;
     public float coolant = Float.NaN;
     public float intake = Float.NaN;
