@@ -56,7 +56,7 @@ public final class MapTiles {
 
     private final File dir;
     private volatile String urlTemplate;
-    private final LruCache<Long, Tile> mem = new LruCache<>(24);
+    private final LruCache<Long, Tile> mem = new LruCache<>(72);
     private final Set<Long> queued = new HashSet<>();
     private final LinkedList<Long> queue = new LinkedList<>();
     private final java.util.Map<Long, Long> failed = new java.util.HashMap<>();
@@ -82,6 +82,7 @@ public final class MapTiles {
     /** Mosaico ya convertido: Paths en coordenadas 0..extent. */
     private static final class Tile {
         float extent = 4096f;
+        int z = 14;
         final Path water = new Path();
         final Path park = new Path();
         final Path building = new Path();
@@ -161,9 +162,19 @@ public final class MapTiles {
 
         float ax = box.centerX();
         float ay = follow ? box.top + box.height() * 0.62f : box.centerY();
-        float reach = (float) Math.hypot(box.width(), box.height()) / scale + 1;
-        int tx0 = (int) Math.floor(wx - reach), tx1 = (int) Math.floor(wx + reach);
-        int ty0 = (int) Math.floor(wy - reach), ty1 = (int) Math.floor(wy + reach);
+        int tx0, tx1, ty0, ty1;
+        if (rot == 0f) {
+            tx0 = (int) Math.floor(wx + (box.left - ax) / scale);
+            tx1 = (int) Math.floor(wx + (box.right - ax) / scale);
+            ty0 = (int) Math.floor(wy + (box.top - ay) / scale);
+            ty1 = (int) Math.floor(wy + (box.bottom - ay) / scale);
+        } else {
+            // Girado: radio hasta la esquina más lejana del ancla
+            float dx = Math.max(ax - box.left, box.right - ax), dy = Math.max(ay - box.top, box.bottom - ay);
+            float reach = (float) Math.hypot(dx, dy) / scale;
+            tx0 = (int) Math.floor(wx - reach); tx1 = (int) Math.floor(wx + reach);
+            ty0 = (int) Math.floor(wy - reach); ty1 = (int) Math.floor(wy + reach);
+        }
 
         c.save();
         c.rotate(-rot, ax, ay);
@@ -173,30 +184,24 @@ public final class MapTiles {
                 for (int tx = tx0; tx <= tx1; tx++) {
                     if (ty < 0 || ty >= n) continue;
                     int x = (int) (((tx % (int) n) + n) % n);
-                    Tile t = tile(z, x, ty);
-                    if (t == null) { missing = true; continue; }
                     float sxp = ax + (float) ((tx - wx) * scale);
                     float syp = ay + (float) ((ty - wy) * scale);
-                    if (sxp > box.right + scale * 2 || syp > box.bottom + scale * 2 || sxp + scale < box.left - scale || syp + scale < box.top - scale) {
-                        if (rot == 0f) continue;
+                    Tile t = pass == 0 ? tile(z, x, ty) : mem.get(key(z, x, ty));
+                    if (t != null) {
+                        drawTile(c, t, sxp, syp, scale, pass, zoom, tilePx, null);
+                        continue;
                     }
-                    float k = scale / t.extent;
-                    c.save();
-                    c.translate(sxp, syp);
-                    c.scale(k, k);
-                    if (pass == 0) {
-                        fill.setColor(WATER); c.drawPath(t.water, fill);
-                        fill.setColor(PARK); c.drawPath(t.park, fill);
-                        if (zoom >= 15.5f) { fill.setColor(BUILDING); c.drawPath(t.building, fill); }
-                    } else {
-                        for (int r = 0; r < 5; r++) {
-                            float w = ROAD_W[r] * tilePx / 256f * (zoom >= 16 ? 1.3f : 1f);
-                            stroke.setStrokeWidth((pass == 1 ? w + 1.6f * tilePx / 256f : w) / k);
-                            stroke.setColor(pass == 1 ? 0xFF111317 : ROAD_COL[r]);
-                            c.drawPath(t.roads[r], stroke);
-                        }
+                    if (pass == 0) missing = true;
+                    // Mientras llega: dibujar un pedazo del mosaico de un nivel menor (más lejano) si ya está
+                    for (int d = 1; d <= 4 && z - d >= 0; d++) {
+                        Tile pt = mem.get(key(z - d, x >> d, ty >> d));
+                        if (pt == null) continue;
+                        int m = (1 << d) - 1;
+                        float ps = scale * (1 << d);
+                        clipR.set(sxp, syp, sxp + scale, syp + scale);
+                        drawTile(c, pt, sxp - (x & m) * scale, syp - (ty & m) * scale, ps, pass, zoom, tilePx, clipR);
+                        break;
                     }
-                    c.restore();
                 }
             }
         }
@@ -282,6 +287,32 @@ public final class MapTiles {
         if (missing) kick();
     }
 
+    private final RectF clipR = new RectF();
+
+    /** Dibuja una pasada de un mosaico: 0 = áreas, 1 = borde de calles, 2 = calles. clip opcional. */
+    private void drawTile(Canvas c, Tile t, float sxp, float syp, float size, int pass, float zoom, float tilePx, RectF clip) {
+        float k = size / t.extent;
+        c.save();
+        if (clip != null) c.clipRect(clip);
+        c.translate(sxp, syp);
+        c.scale(k, k);
+        if (pass == 0) {
+            fill.setColor(WATER); c.drawPath(t.water, fill);
+            fill.setColor(PARK); c.drawPath(t.park, fill);
+            if (zoom >= 15.5f) { fill.setColor(BUILDING); c.drawPath(t.building, fill); }
+        } else {
+            float zw = zoom >= 16 ? 1.3f : (zoom < 13 ? 0.7f : 1f);
+            for (int r = 0; r < 5; r++) {
+                if (t.roads[r].isEmpty()) continue;
+                float w = ROAD_W[r] * tilePx / 256f * zw;
+                stroke.setStrokeWidth((pass == 1 ? w + 1.6f * tilePx / 256f : w) / k);
+                stroke.setColor(pass == 1 ? 0xFF111317 : ROAD_COL[r]);
+                c.drawPath(t.roads[r], stroke);
+            }
+        }
+        c.restore();
+    }
+
     private final Paint routePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path routePath = new Path();
 
@@ -334,7 +365,7 @@ public final class MapTiles {
             if (!queued.contains(k) && fAt == null) {
                 queued.add(k);
                 queue.addFirst(k);   // lo más reciente primero
-                while (queue.size() > 30) queued.remove(queue.removeLast());
+                while (queue.size() > 60) queued.remove(queue.removeLast());
             }
         }
         // Mientras llega: usar el padre (un nivel menos) si está en memoria
@@ -372,7 +403,7 @@ public final class MapTiles {
             int z = (int) (k >> 50), x = (int) ((k >> 25) & 0x1FFFFFF), y = (int) (k & 0x1FFFFFF);
             try {
                 byte[] data = load(z, x, y);
-                Tile t = parse(data);
+                Tile t = parse(data, z);
                 mem.put(k, t);
                 status = "";
                 Runnable r = onUpdate;
@@ -493,8 +524,9 @@ public final class MapTiles {
         }
     }
 
-    private static Tile parse(byte[] data) {
+    private static Tile parse(byte[] data, int z) {
         Tile t = new Tile();
+        t.z = z;
         Pb pb = new Pb(data, 0, data.length);
         while (pb.more()) {
             long tag = pb.varint();
@@ -581,10 +613,16 @@ public final class MapTiles {
                     if (!"wood".equals(cls) && !"grass".equals(cls)) continue;
                     target = t.park;
                     break;
-                case 3: target = t.building; break;
+                case 3:
+                    if (t.z < 14) continue;   // edificios solo de cerca
+                    target = t.building;
+                    break;
                 default:
                     close = false;
-                    target = t.roads[roadRank(cls)];
+                    int rank = roadRank(cls);
+                    // De lejos, solo las calles importantes (más ligero y legible)
+                    if ((t.z <= 12 && rank == 0) || (t.z <= 10 && rank <= 1)) continue;
+                    target = t.roads[rank];
                     if (target == null) continue;
                     break;
             }
