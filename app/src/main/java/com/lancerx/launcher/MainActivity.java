@@ -213,9 +213,9 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
                     return true;
                 }
             });
-            box.setOnClickListener(new View.OnClickListener() {
+            box.setOnClickListener(new android.view.View.OnClickListener() {
                 @Override
-                public void onClick(View view) {
+                public void onClick(android.view.View view) {
                     endIntroVideo(true);
                 }
             });
