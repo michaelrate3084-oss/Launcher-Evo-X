@@ -27,6 +27,29 @@ public final class Telemetry {
     public static volatile float coolantC = Float.NaN;
     public static volatile float batteryV = Float.NaN;
     public static volatile String obdStatus = "OBD desactivado";
+    /** Ubicación por red: solo para el mapa, y solo si el GPS no ha dado posición en 10 s. */
+    private static final LocationListener netListener = new LocationListener() {
+        @Override
+        public void onLocationChanged(Location location) {
+            if (SystemClock.elapsedRealtime() - Telemetry.gpsAt > 10000) {
+                MapTiles.lat = location.getLatitude();
+                MapTiles.lon = location.getLongitude();
+            }
+        }
+
+        @Override
+        public void onStatusChanged(String s, int i, android.os.Bundle b) {
+        }
+
+        @Override
+        public void onProviderEnabled(String s) {
+        }
+
+        @Override
+        public void onProviderDisabled(String s) {
+        }
+    };
+
     private static final LocationListener listener = new LocationListener() { // from class: com.lancerx.launcher.Telemetry.1
         private Location last;
 
@@ -127,6 +150,20 @@ public final class Telemetry {
                 if (lm.getAllProviders().contains("gps")) {
                     lm.requestLocationUpdates("gps", 1000L, CarRenderer.EXT_T, listener, Looper.getMainLooper());
                     gpsOn = true;
+                }
+                // Para el mapa: ubicación aproximada de inmediato (última conocida / red) mientras llega el GPS.
+                for (String pr : new String[]{"gps", "network", "passive"}) {
+                    try {
+                        android.location.Location l = lm.getLastKnownLocation(pr);
+                        if (l != null && Double.isNaN(MapTiles.lat)) {
+                            MapTiles.lat = l.getLatitude();
+                            MapTiles.lon = l.getLongitude();
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+                if (lm.getAllProviders().contains("network")) {
+                    lm.requestLocationUpdates("network", 5000L, 10.0f, netListener, Looper.getMainLooper());
                 }
             } catch (Throwable th) {
                 gpsOn = false;

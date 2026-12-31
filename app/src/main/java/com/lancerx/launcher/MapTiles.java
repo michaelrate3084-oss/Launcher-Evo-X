@@ -59,7 +59,9 @@ public final class MapTiles {
     private final LruCache<Long, Tile> mem = new LruCache<>(24);
     private final Set<Long> queued = new HashSet<>();
     private final LinkedList<Long> queue = new LinkedList<>();
-    private final Set<Long> failed = new HashSet<>();
+    private final java.util.Map<Long, Long> failed = new java.util.HashMap<>();
+    /** Estado visible en el mapa (vacío = todo bien). */
+    private volatile String status = "Cargando mapa…";
     private Thread worker;
 
     // ---- Pinturas
@@ -114,7 +116,7 @@ public final class MapTiles {
         if (Double.isNaN(la)) {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(tilePx * 0.07f);
-            c.drawText("Esperando GPS…", box.centerX(), box.centerY(), text);
+            c.drawText(Telemetry.hasLocationPermission() ? "Esperando ubicación…" : "Falta el permiso de ubicación", box.centerX(), box.centerY(), text);
             text.setTextAlign(Paint.Align.RIGHT);
             return;
         }
@@ -192,6 +194,12 @@ public final class MapTiles {
         // Atribución (obligatoria por la licencia de los datos)
         text.setTextSize(tilePx * 0.04f);
         c.drawText("© OpenStreetMap · OpenFreeMap", box.right - tilePx * 0.05f, box.top + tilePx * 0.08f, text);
+        String st = status;
+        if (missing && st.length() > 0) {
+            text.setTextAlign(Paint.Align.LEFT);
+            c.drawText(st, box.left + tilePx * 0.08f, box.bottom - tilePx * 0.06f, text);
+            text.setTextAlign(Paint.Align.RIGHT);
+        }
         if (missing) kick();
     }
 
@@ -202,7 +210,9 @@ public final class MapTiles {
         Tile t = mem.get(k);
         if (t != null) return t;
         synchronized (queue) {
-            if (!queued.contains(k) && !failed.contains(k)) {
+            Long fAt = failed.get(k);
+            if (fAt != null && SystemClock.elapsedRealtime() - fAt > 15000) { failed.remove(k); fAt = null; }
+            if (!queued.contains(k) && fAt == null) {
                 queued.add(k);
                 queue.addFirst(k);   // lo más reciente primero
                 while (queue.size() > 30) queued.remove(queue.removeLast());
@@ -245,10 +255,12 @@ public final class MapTiles {
                 byte[] data = load(z, x, y);
                 Tile t = parse(data);
                 mem.put(k, t);
+                status = "";
                 Runnable r = onUpdate;
                 if (r != null) r.run();
             } catch (Throwable e) {
-                synchronized (queue) { failed.add(k); }
+                synchronized (queue) { failed.put(k, SystemClock.elapsedRealtime()); }
+                status = "Sin mapa: " + e.getMessage() + " (reintentando)";
                 SystemClock.sleep(500);
             } finally {
                 synchronized (queue) { queued.remove(k); }
