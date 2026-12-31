@@ -29,8 +29,11 @@ final class ObdClient implements Runnable {
     private static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private static final Pattern NUM = Pattern.compile("(\\d+(?:\\.\\d+)?)");
     private static final ConcurrentLinkedQueue<Task> TASKS = new ConcurrentLinkedQueue<>();
-    private static final int[] FAST = {12, 13, 17, 4, 16, 11};
-    private static final int[] MID = {14, 6, 7, 36, 20, 5, 15, 66, 47, 92, 70, 51, 60, 62, 94, 68, 67, 69, 73, 76, 21, 37};
+    // Solo lo esencial, para que todo se actualice seguido y sin cortes:
+    // rápido = RPM, velocidad, acelerador, carga y flujo de aire (consumo);
+    // medio = refrigerante, aire de admisión, combustible y voltaje.
+    private static final int[] FAST = {12, 13, 17, 4, 16};
+    private static final int[] MID = {5, 15, 47, 66};
 
     interface Task {
         void run(Link link) throws Exception;
@@ -325,9 +328,7 @@ final class ObdClient implements Runnable {
                         z = true;
                     }
                 }
-                if (!z) {
-                    arrayList.add(Integer.valueOf(i2));
-                }
+                // Ya no se rotan los demás PIDs: así los esenciales no se interrumpen.
             }
         }
         int[] iArr = new int[arrayList.size()];

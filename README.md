@@ -31,10 +31,10 @@ Configuración única, en el repo → Settings → Secrets and variables → Act
 
 Para publicar:
 ```
-git tag v19
-git push origin v19
+git tag v20.1
+git push origin v20.1
 ```
-GitHub compila, firma y publica `EvoXLauncher-v19.apk`. El número de la etiqueta es el versionCode, y siempre debe ser mayor que el anterior.
+GitHub compila, firma y publica `EvoXLauncher-v20.1.apk`. La etiqueta `vA.B` da versionName `A.B` y versionCode `A*100+B` (v20.1 → 2001); siempre debe ser mayor que la anterior (v20.2, v20.3, v21.0…).
 
 **No pierdas la llave de firma.** Sin ella, las actualizaciones no se pueden instalar encima de la versión anterior.
 

@@ -49,7 +49,9 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
     private static final String[] MODES = {"SPORT", "NORMAL", "ECO"};
     private final HomeRenderer rend = new HomeRenderer();
     private final UiState st = new UiState();
-    private IntroView intro;
+    private android.widget.FrameLayout introBox;
+    /** El video solo sale una vez por arranque de la app (no al volver de otras apps). */
+    private static boolean introShown;
     private boolean resumed;
     private final Handler h = new Handler(Looper.getMainLooper());
     private int pickSlot = -1;
@@ -118,8 +120,6 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
                 MainActivity.this.home.postInvalidate();
             }
         };
-        this.intro = new IntroView(this);
-        this.root.addView(this.intro, new FrameLayout.LayoutParams(-1, -1));
         setContentView(this.root);
         this.lights = new LightsMonitor(this);
         this.lights.setListener(this);
@@ -137,24 +137,12 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
         loadDock();
         applyDesign();
         this.car.applyColor();
-        // Intro unificada cada vez que se vuelve al launcher (si está activada).
-        if (this.intro.isPlaying()) {
-            // ya está corriendo; nada que hacer
-        } else if (Prefs.getb(Prefs.INTRO, true)) {
-            // El launcher queda oculto y el auto real de frente y quieto hasta que
-            // la intro lo revele; así no hay parpadeo antes de que ella arranque.
-            this.home.setAlpha(0f);
-            this.car.setAlpha(0.01f);
-            this.car.holdAngle(IntroView.FRONT_FRAME);
-            this.car.setAnimating(true);
-            this.root.post(new Runnable() {
-                @Override
-                public void run() {
-                    MainActivity.this.startIntro();
-                }
-            });
-        } else {
-            this.car.setAnimating(true);
+        this.car.setAnimating(true);
+        if (!introShown) {
+            introShown = true;
+            if (Prefs.getb(Prefs.INTRO, true)) {
+                playIntroVideo();
+            }
         }
         this.lights.start();
         this.lights.reloadSources();
@@ -170,7 +158,7 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
     protected void onPause() {
         super.onPause();
         this.resumed = false;
-        this.intro.stop();
+        endIntroVideo(false);
         this.h.removeCallbacks(this.tick);
         this.car.setAnimating(false);
         this.obd.setActive(false);
@@ -181,7 +169,6 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
     @Override // android.app.Activity
     protected void onDestroy() {
         super.onDestroy();
-        this.intro.release();
         try {
             unregisterReceiver(this.batteryRx);
         } catch (Throwable th) {
@@ -203,45 +190,60 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
         }
     }
 
-    private final IntroView.Host introHost = new IntroView.Host() {
-        @Override
-        public boolean getCarTarget(RectF out) {
-            return MainActivity.this.car.getCarRect(out);
-        }
-
-        @Override
-        public void onIntroFrame(float reveal, float carAlpha) {
-            MainActivity.this.home.setAlpha(reveal);
-            MainActivity.this.car.setAlpha(Math.max(0.01f, carAlpha));
-        }
-
-        @Override
-        public void onIntroEnd() {
-            MainActivity.this.home.setAlpha(1f);
-            MainActivity.this.car.setAlpha(1f);
-            MainActivity.this.car.releaseAngle();
-            if (MainActivity.this.resumed) {
-                MainActivity.this.car.setAnimating(true);
-            }
-        }
-    };
-
-    private void startIntro() {
-        if (!this.resumed) {
-            // Se pausó antes de arrancar: dejar todo normal.
-            this.introHost.onIntroEnd();
-            return;
-        }
-        if (!this.intro.isPlaying()) {
-            this.intro.play(this.introHost);
+    /** Video de inicio a pantalla completa; un toque lo salta. */
+    private void playIntroVideo() {
+        try {
+            final android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+            box.setBackgroundColor(-16777216);
+            final android.widget.VideoView v = new android.widget.VideoView(this);
+            box.addView(v, new android.widget.FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
+            this.root.addView(box, new FrameLayout.LayoutParams(-1, -1));
+            this.introBox = box;
+            v.setVideoURI(android.net.Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.intro_video));
+            v.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+                @Override
+                public void onCompletion(android.media.MediaPlayer mp) {
+                    endIntroVideo(true);
+                }
+            });
+            v.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+                @Override
+                public boolean onError(android.media.MediaPlayer mp, int what, int extra) {
+                    endIntroVideo(false);
+                    return true;
+                }
+            });
+            box.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    endIntroVideo(true);
+                }
+            });
+            v.start();
+        } catch (Throwable t) {
+            endIntroVideo(false);
         }
     }
 
-    @Override
-    public void onTrimMemory(int level) {
-        super.onTrimMemory(level);
-        if (level >= 20) { // TRIM_MEMORY_UI_HIDDEN o más
-            this.intro.release();
+    private void endIntroVideo(boolean fade) {
+        final android.widget.FrameLayout box = this.introBox;
+        if (box == null) {
+            return;
+        }
+        this.introBox = null;
+        try {
+            ((android.widget.VideoView) box.getChildAt(0)).stopPlayback();
+        } catch (Throwable ignored) {
+        }
+        if (fade) {
+            box.animate().alpha(0f).setDuration(450L).withEndAction(new Runnable() {
+                @Override
+                public void run() {
+                    MainActivity.this.root.removeView(box);
+                }
+            }).start();
+        } else {
+            this.root.removeView(box);
         }
     }
 
@@ -776,6 +778,13 @@ public class MainActivity extends Activity implements HomeView.Listener, CarView
             case 150:
                 if (!z) {
                     startActivity(new Intent(this, MapSearchActivity.class));
+                } else {
+                    launchPackage(NavInfo.preferred(this), "el mapa");
+                }
+                break;
+            case 153:
+                if (!z) {
+                    startActivity(new Intent(this, MapActivity.class));
                 } else {
                     launchPackage(NavInfo.preferred(this), "el mapa");
                 }

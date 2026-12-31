@@ -469,7 +469,7 @@ public final class Designs {
         } else {
             glass(canvas, mL, mT, mR, mB, 34.0f);
         }
-        addHit(150, mL, mT, mR, mB);
+        addHit(153, mL, mT, mR, mB);
 
         com.lancerx.launcher.MapRoute.Route rt = com.lancerx.launcher.MapRoute.route;
         if (rt != null) {

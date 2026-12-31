@@ -53,9 +53,12 @@ final class Updater {
 
     /** "v18" → 18; "v3.9-18" → 18 (toma el último número). */
     static int codeFromTag(String tag) {
-        String digits = tag.replaceAll(".*?(\\d+)\\D*$", "$1");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)(?:\\.(\\d+))?").matcher(tag);
+        if (!m.find()) return -1;
         try {
-            return Integer.parseInt(digits);
+            int major = Integer.parseInt(m.group(1));
+            // "v20.1" → 2001 ; "v19" (formato viejo) → 19
+            return m.group(2) == null ? major : major * 100 + Integer.parseInt(m.group(2));
         } catch (NumberFormatException e) {
             return -1;
         }

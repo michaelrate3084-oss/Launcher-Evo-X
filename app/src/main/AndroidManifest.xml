@@ -86,6 +86,10 @@
         </service>
         <activity
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:name="com.lancerx.launcher.MapActivity"
+            android:exported="false"/>
+        <activity
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
             android:name="com.lancerx.launcher.MapSearchActivity"
             android:windowSoftInputMode="stateVisible|adjustResize"
             android:exported="false"/>

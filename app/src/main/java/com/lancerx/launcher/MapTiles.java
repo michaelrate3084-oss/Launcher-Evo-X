@@ -105,40 +105,62 @@ public final class MapTiles {
 
     // ------------------------------------------------------------------ dibujo
 
-    /**
-     * Dibuja el mapa en el rectángulo dado (coordenadas del canvas actual).
-     * @param zoom zoom de pantalla (p. ej. 16)
-     * @param tilePx tamaño de un mosaico en unidades del canvas
-     */
+    // ---- Conversión lon/lat <-> mundo (0..1) en Mercator
+    public static double mx(double lon) {
+        return (lon + 180.0) / 360.0;
+    }
+
+    public static double my(double lat) {
+        double rl = Math.toRadians(Math.max(-85.0, Math.min(85.0, lat)));
+        return (1 - Math.log(Math.tan(rl) + 1 / Math.cos(rl)) / Math.PI) / 2;
+    }
+
+    public static double lonOf(double x) {
+        return x * 360.0 - 180.0;
+    }
+
+    public static double latOf(double y) {
+        return Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * y))));
+    }
+
+    /** Mapa siguiendo al auto, girado hacia donde va (tema del launcher). */
     public void draw(Canvas c, RectF box, float zoom, float tilePx) {
+        drawView(c, box, zoom, tilePx, Double.NaN, Double.NaN);
+    }
+
+    /**
+     * @param cLat/cLon centro libre (norte arriba) o NaN para seguir al auto girando con el rumbo
+     */
+    public void drawView(Canvas c, RectF box, float zoom, float tilePx, double cLat, double cLon) {
         c.drawColor(BG);
+        boolean follow = Double.isNaN(cLat);
         double la = lat, lo = lon;
-        if (Double.isNaN(la)) {
+        if (follow && Double.isNaN(la)) {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(tilePx * 0.07f);
             c.drawText(Telemetry.hasLocationPermission() ? "Esperando ubicación…" : "Falta el permiso de ubicación", box.centerX(), box.centerY(), text);
             text.setTextAlign(Paint.Align.RIGHT);
             return;
         }
-        int z = Math.min(SRC_MAX_Z, (int) Math.floor(zoom));
-        float scale = (float) Math.pow(2, zoom - z) * tilePx;   // tamaño en pantalla de un mosaico de nivel z
+        double centerLat = follow ? la : cLat, centerLon = follow ? lo : cLon;
+        int z = Math.max(1, Math.min(SRC_MAX_Z, (int) Math.floor(zoom)));
+        float scale = (float) Math.pow(2, zoom - z) * tilePx;
         double n = Math.pow(2, z);
-        double wx = (lo + 180.0) / 360.0 * n;
-        double rl = Math.toRadians(la);
-        double wy = (1 - Math.log(Math.tan(rl) + 1 / Math.cos(rl)) / Math.PI) / 2 * n;
+        double wx = mx(centerLon) * n;
+        double wy = my(centerLat) * n;
 
-        // Suavizar el giro
         float d = ((bearing - shownBearing + 540f) % 360f) - 180f;
         shownBearing = (shownBearing + d * 0.35f + 360f) % 360f;
+        float rot = follow ? shownBearing : 0f;
 
         float ax = box.centerX();
-        float ay = box.top + box.height() * 0.62f;   // el auto un poco abajo: se ve más camino adelante
+        float ay = follow ? box.top + box.height() * 0.62f : box.centerY();
         float reach = (float) Math.hypot(box.width(), box.height()) / scale + 1;
         int tx0 = (int) Math.floor(wx - reach), tx1 = (int) Math.floor(wx + reach);
         int ty0 = (int) Math.floor(wy - reach), ty1 = (int) Math.floor(wy + reach);
 
         c.save();
-        c.rotate(-shownBearing, ax, ay);
+        c.rotate(-rot, ax, ay);
         boolean missing = false;
         for (int pass = 0; pass < 3; pass++) {
             for (int ty = ty0; ty <= ty1; ty++) {
@@ -147,18 +169,20 @@ public final class MapTiles {
                     int x = (int) (((tx % (int) n) + n) % n);
                     Tile t = tile(z, x, ty);
                     if (t == null) { missing = true; continue; }
-                    float sx = ax + (float) ((tx - wx) * scale);
-                    float sy = ay + (float) ((ty - wy) * scale);
+                    float sxp = ax + (float) ((tx - wx) * scale);
+                    float syp = ay + (float) ((ty - wy) * scale);
+                    if (sxp > box.right + scale * 2 || syp > box.bottom + scale * 2 || sxp + scale < box.left - scale || syp + scale < box.top - scale) {
+                        if (rot == 0f) continue;
+                    }
                     float k = scale / t.extent;
                     c.save();
-                    c.translate(sx, sy);
+                    c.translate(sxp, syp);
                     c.scale(k, k);
                     if (pass == 0) {
                         fill.setColor(WATER); c.drawPath(t.water, fill);
                         fill.setColor(PARK); c.drawPath(t.park, fill);
                         if (zoom >= 15.5f) { fill.setColor(BUILDING); c.drawPath(t.building, fill); }
                     } else {
-                        // pass 1: bordes oscuros; pass 2: relleno de calle
                         for (int r = 0; r < 5; r++) {
                             float w = ROAD_W[r] * tilePx / 256f * (zoom >= 16 ? 1.3f : 1f);
                             stroke.setStrokeWidth((pass == 1 ? w + 1.6f * tilePx / 256f : w) / k);
@@ -170,31 +194,40 @@ public final class MapTiles {
                 }
             }
         }
-        drawRoute(c, ax, ay, wx, wy, n, scale, tilePx);
+        float carX = ax, carY = ay;
+        if (!Double.isNaN(la)) {
+            carX = sx(lo, n, wx, ax, scale);
+            carY = sy(la, n, wy, ay, scale);
+        }
+        drawRoute(c, carX, carY, wx, wy, n, scale, tilePx, ax, ay);
         c.restore();
 
         // Flecha del auto
-        float s = tilePx * 0.075f;
-        tmp.reset();
-        tmp.moveTo(ax, ay - s);
-        tmp.lineTo(ax + s * 0.72f, ay + s * 0.75f);
-        tmp.lineTo(ax, ay + s * 0.38f);
-        tmp.lineTo(ax - s * 0.72f, ay + s * 0.75f);
-        tmp.close();
-        arrow.setStyle(Paint.Style.FILL);
-        arrow.setColor(0x553D8BFF);
-        c.drawCircle(ax, ay + s * 0.1f, s * 1.9f, arrow);
-        arrow.setColor(0xFF3D8BFF);
-        c.drawPath(tmp, arrow);
-        arrow.setStyle(Paint.Style.STROKE);
-        arrow.setStrokeWidth(s * 0.16f);
-        arrow.setStrokeJoin(Paint.Join.ROUND);
-        arrow.setColor(Color.WHITE);
-        c.drawPath(tmp, arrow);
+        if (!Double.isNaN(la)) {
+            float s = tilePx * 0.075f;
+            c.save();
+            c.rotate(follow ? 0f : shownBearing, carX, carY);
+            tmp.reset();
+            tmp.moveTo(carX, carY - s);
+            tmp.lineTo(carX + s * 0.72f, carY + s * 0.75f);
+            tmp.lineTo(carX, carY + s * 0.38f);
+            tmp.lineTo(carX - s * 0.72f, carY + s * 0.75f);
+            tmp.close();
+            arrow.setStyle(Paint.Style.FILL);
+            arrow.setColor(0x553D8BFF);
+            c.drawCircle(carX, carY + s * 0.1f, s * 1.9f, arrow);
+            arrow.setColor(0xFF3D8BFF);
+            c.drawPath(tmp, arrow);
+            arrow.setStyle(Paint.Style.STROKE);
+            arrow.setStrokeWidth(s * 0.16f);
+            arrow.setStrokeJoin(Paint.Join.ROUND);
+            arrow.setColor(Color.WHITE);
+            c.drawPath(tmp, arrow);
+            c.restore();
+        }
 
-        // Atribución (obligatoria por la licencia de los datos)
         text.setTextSize(tilePx * 0.04f);
-        c.drawText("© OpenStreetMap · OpenFreeMap", box.right - tilePx * 0.05f, box.top + tilePx * 0.08f, text);
+        c.drawText("© OpenStreetMap · OpenFreeMap", box.right - tilePx * 0.05f, box.bottom - tilePx * 0.04f, text);
         String st = status;
         if (missing && st.length() > 0) {
             text.setTextAlign(Paint.Align.LEFT);
@@ -217,12 +250,12 @@ public final class MapTiles {
     }
 
     /** Ruta restante (azul con borde) y bandera de destino; se dibuja girada junto con el mapa. */
-    private void drawRoute(Canvas c, float ax, float ay, double wx, double wy, double n, float scale, float tilePx) {
+    private void drawRoute(Canvas c, float carX, float carY, double wx, double wy, double n, float scale, float tilePx, float ax, float ay) {
         MapRoute.Route r = MapRoute.route;
         if (r == null) return;
         routePath.reset();
         int from = Math.max(0, MapRoute.progressIdx);
-        routePath.moveTo(ax, ay);
+        routePath.moveTo(carX, carY);
         for (int i = from; i < r.lat.length; i++) {
             routePath.lineTo(sx(r.lon[i], n, wx, ax, scale), sy(r.lat[i], n, wy, ay, scale));
         }

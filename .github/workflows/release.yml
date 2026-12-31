@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -27,11 +29,18 @@ jobs:
       - name: Versión desde la etiqueta
         id: ver
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          CODE=$(echo "$TAG" | grep -oE '[0-9]+$' || echo 0)
-          if [ "$CODE" = "0" ]; then CODE=$GITHUB_RUN_NUMBER; fi
+          # Etiquetas "vA.B" (p. ej. v20.1): versionName A.B y versionCode A*100+B (v20.1 → 2001).
+          # Compilaciones manuales: mismo número que el último release, con "-prueba" en el nombre,
+          # así se instalan encima y el siguiente release las actualiza.
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; SUF="";
+          else TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v20.0); SUF="-prueba"; fi
+          V="${TAG#v}"
+          MAJ="${V%%.*}"
+          if [[ "$V" == *.* ]]; then MIN="${V#*.}"; MIN="${MIN%%.*}"; CODE=$((MAJ*100+MIN)); NAME="$MAJ.$MIN";
+          else CODE=$MAJ; NAME="$MAJ"; fi
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
-          echo "name=3.9.$CODE" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME$SUF" >> "$GITHUB_OUTPUT"
+          echo "file=$MAJ.${MIN:-0}" >> "$GITHUB_OUTPUT"
 
       - name: Preparar llave de firma
         env:
@@ -50,14 +59,14 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           gradle --no-daemon assembleRelease -Pvcode=${{ steps.ver.outputs.code }} -Pvname=${{ steps.ver.outputs.name }}
-          cp app/build/outputs/apk/release/app-release.apk "EvoXLauncher-v${{ steps.ver.outputs.code }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "EvoXLauncher-v${{ steps.ver.outputs.file }}.apk"
 
       - name: Publicar release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           name: EvoX Launcher ${{ steps.ver.outputs.name }}
-          files: EvoXLauncher-v${{ steps.ver.outputs.code }}.apk
+          files: EvoXLauncher-v${{ steps.ver.outputs.file }}.apk
           generate_release_notes: true
 
       - name: Guardar APK (ejecución manual)

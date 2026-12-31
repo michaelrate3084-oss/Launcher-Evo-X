@@ -57,15 +57,15 @@ public final class ObdRenderer {
     private static final Typeface TF_B = Typeface.create("sans-serif", 1);
     private static final Typeface TF_BI = Typeface.create("sans-serif", 3);
     private static final Typeface MONO = Typeface.create("monospace", 0);
-    private static final int[] T_PID = {12, 13, 5, 15, 11, 16, 47, 66, 17, 14, 6, 7};
-    private static final String[] T_LBL = {"RPM", "VELOCIDAD", "TEMP. REFRIGERANTE", "TEMP. AIRE ADM.", "MAP (ADMISIÓN)", "FLUJO DE AIRE (MAF)", "COMBUSTIBLE", "VOLTAJE BATERÍA", "POS. ACELERADOR", "AVANCE ENCENDIDO", "STFT (CORTO PLAZO)", "LTFT (LARGO PLAZO)"};
+    private static final int[] T_PID = {12, 13, 5, 15, 4, 16, 47, 66};
+    private static final String[] T_LBL = {"RPM", "VELOCIDAD", "TEMP. REFRIGERANTE", "TEMP. AIRE ADM.", "CARGA DEL MOTOR", "FLUJO DE AIRE (MAF)", "COMBUSTIBLE", "VOLTAJE BATERÍA"};
     private static final int C_RED = -50390;
     private static final int C_BLUE = -12805121;
     private static final int C_PURPLE = -6660865;
     private static final int C_GREEN = -12791206;
     private static final int C_ORANGE = -21986;
     private static final int C_CYAN = -14759716;
-    private static final int[] T_COL = {C_RED, C_BLUE, C_RED, C_BLUE, C_PURPLE, C_GREEN, C_ORANGE, C_GREEN, C_ORANGE, C_PURPLE, C_BLUE, C_CYAN};
+    private static final int[] T_COL = {C_RED, C_BLUE, C_RED, C_BLUE, C_PURPLE, C_GREEN, C_ORANGE, C_CYAN};
     private static final int[] SERIES_COL = {C_RED, C_BLUE, C_ORANGE, C_GREEN, C_PURPLE, C_CYAN};
     private final Paint p = new Paint(1);
     private final RectF r = new RectF();
@@ -446,13 +446,14 @@ public final class ObdRenderer {
         int i = 0;
         while (true) {
             int i2 = i;
-            if (i2 >= 12) {
+            if (i2 >= T_PID.length) {
                 break;
             }
-            int i3 = i2 % 6;
+            // 4 medidores por lado (2 x 2), centrados en vertical
+            int i3 = i2 % 4;
             int i4 = i3 / 2;
-            float f = i2 / 6 == 0 ? 98.0f + ((i3 % 2) * 164.0f) : ((this.dw - 14.0f) - 84.0f) - ((1 - (i3 % 2)) * 164.0f);
-            float f2 = 150.0f + (i4 * 164.0f);
+            float f = i2 / 4 == 0 ? 98.0f + ((i3 % 2) * 164.0f) : ((this.dw - 14.0f) - 84.0f) - ((1 - (i3 % 2)) * 164.0f);
+            float f2 = 232.0f + (i4 * 164.0f);
             int i5 = T_PID[i2];
             ObdPids.Def def = ObdPids.get(i5);
             boolean z = ObdData.supported[i5] || (i5 == 66 && !Float.isNaN(ObdData.adapterV));
