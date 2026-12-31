@@ -193,11 +193,11 @@ public final class MapTiles {
                     }
                     if (pass == 0) missing = true;
                     // Mientras llega: dibujar un pedazo del mosaico de un nivel menor (más lejano) si ya está
-                    for (int d = 1; d <= 4 && z - d >= 0; d++) {
-                        Tile pt = mem.get(key(z - d, x >> d, ty >> d));
+                    for (int up = 1; up <= 4 && z - up >= 0; up++) {
+                        Tile pt = mem.get(key(z - up, x >> up, ty >> up));
                         if (pt == null) continue;
-                        int m = (1 << d) - 1;
-                        float ps = scale * (1 << d);
+                        int m = (1 << up) - 1;
+                        float ps = scale * (1 << up);
                         clipR.set(sxp, syp, sxp + scale, syp + scale);
                         drawTile(c, pt, sxp - (x & m) * scale, syp - (ty & m) * scale, ps, pass, zoom, tilePx, clipR);
                         break;
